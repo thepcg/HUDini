@@ -1,4 +1,4 @@
--- Sell marks (DK, 2026-12-18), in Bags.lua. Two boxes, both on by default:
+-- Sell marks (DK, 2026-12-18), in Extras/Bags.lua. Two boxes, both on by default:
 -- a copper edge on common (white) armor and weapons in your bags, and a
 -- rose edge on soulbound gear you do not need (your class cannot use it,
 -- not your armor type, or no upgrade). Neither marks a shirt, a tabard, a

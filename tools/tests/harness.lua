@@ -10,7 +10,7 @@
 
 		H.test("what it proves", function()
 			local w = H.world()
-			w:load("Modules.lua", "Mover.lua")
+			w:load("Core/Hooks.lua", "Core/Modules.lua", "Extras/Windows.lua")
 			w:fire("PLAYER_LOGIN")
 			H.eq(w.env.HUDiniDB, nil)
 		end)
@@ -225,6 +225,7 @@ function FrameMethods:SetUserPlaced(v) self.__h.userPlaced = v and true or false
 function FrameMethods:IsUserPlaced() return self.__h.userPlaced == true end
 function FrameMethods:SetBackdrop(t) self.__h.backdrop = t end
 function FrameMethods:SetBackdropColor(r, g, b, a) self.__h.backdropColor = { r, g, b, a or 1 } end
+function FrameMethods:SetColorTexture(...) self.__h.flat = { ... } end
 function FrameMethods:GetBackdropColor()
 	local c = self.__h.backdropColor
 	if c then return unpack(c) end
@@ -252,23 +253,26 @@ function FrameMethods:SetText(v) self.__h.text = v end
 function FrameMethods:SetFormattedText(f, ...) self.__h.text = f:format(...) end
 -- One line of 12 px for any text: enough to stack text, never a real size.
 function FrameMethods:GetStringHeight() return self.__h.text and 12 or 0 end
+-- Near enough to size a button by its words.
+function FrameMethods:GetStringWidth() return #tostring(self.__h.text or "") * 6 end
+function FrameMethods:HasFocus() return self.__h.focus == true end
 function FrameMethods:GetAttribute(k) return self.__h.attributes[k] end
 function FrameMethods:SetAttribute(k, v) self.__h.attributes[k] = v end
 function FrameMethods:GetMinMaxValues() return self.__h.min, self.__h.max end
 function FrameMethods:SetMinMaxValues(a, b) self.__h.min, self.__h.max = a, b end
 function FrameMethods:GetValue() return self.__h.value end
 function FrameMethods:SetValue(v) self.__h.value = v end
--- CheckButton: the dot of a radio row (Setup.lua).
+-- CheckButton: the dot of a radio row (Pages/Setup.lua).
 function FrameMethods:SetChecked(v) self.__h.checked = v and true or false end
 function FrameMethods:GetChecked() return self.__h.checked == true end
--- A button or check box that takes no click (Setup.lua's gray boxes). A
+-- A button or check box that takes no click (Pages/Setup.lua's gray boxes). A
 -- fake starts enabled. The fake does not stop a script a test runs.
 function FrameMethods:SetEnabled(v) self.__h.disabled = not v end
 function FrameMethods:IsEnabled() return not self.__h.disabled end
 -- A font string's font, by name ("GameFontDisable" is gray).
 function FrameMethods:SetFontObject(v) self.__h.fontObject = v end
 function FrameMethods:GetFontObject() return self.__h.fontObject end
--- Keyboard (Setup.lua). SetPropagateKeyboardInput is #nocombat since
+-- Keyboard (Pages/Setup.lua). SetPropagateKeyboardInput is #nocombat since
 -- 10.1.5 (warcraft.wiki.gg, API Frame SetPropagateKeyboardInput): in a
 -- fight it is blocked on any frame.
 function FrameMethods:EnableKeyboard(v) self.__h.keyboard = v and true or false end
@@ -288,7 +292,7 @@ function FrameMethods:GetCenter()
 	local c = self.__h.center
 	if c then return c[1], c[2] end
 end
--- GameTooltip (MinimapButton.lua): SetOwner starts a new tooltip; the
+-- GameTooltip (Pages/MinimapButton.lua): SetOwner starts a new tooltip; the
 -- title is its SetText, then each AddLine goes in h.lines.
 function FrameMethods:SetOwner(owner, anchor)
 	self.__h.owner, self.__h.anchor, self.__h.lines, self.__h.text = owner, anchor, {}, nil
@@ -375,12 +379,16 @@ local WIDGET_API = {}
 for _, k in ipairs({
 	"EnableMouseWheel", "RegisterForClicks",
 	"SetStatusBarColor", "SetStatusBarTexture",
-	"SetColorTexture", "SetGradient", "SetTexCoord",
+	"SetGradient", "SetTexCoord",
 	"SetFont", "SetJustifyH", "SetJustifyV", "SetShadowColor", "SetShadowOffset", "SetTextColor", "SetWordWrap",
 	"SetDuration", "SetFromAlpha", "SetToAlpha", "SetOrigin", "SetScaleFrom", "SetScaleTo",
 	"SetSmoothing", "SetToFinalAlpha", "Play", "Stop", "IsPlaying", "GetLeft", "GetTop",
+	"SetTextureSliceMargins", "SetTextureSliceMode", -- a nine-slice texture (10.2.0)
 	"SetBackdropBorderColor", "SetToplevel", "LockHighlight", "UnlockHighlight",
 	"SetAutoFocus", "HighlightText", "ClearFocus", "SetMotionScriptsWhileDisabled",
+	-- The options window's sliders, scroll area and text boxes.
+	"SetOrientation", "SetHitRectInsets", "SetObeyStepOnDrag", "SetThumbTexture", "SetValueStep",
+	"SetScrollChild", "SetVerticalScroll", "GetRect", "StartMoving", "StopMovingOrSizing", "SetTextInsets", "SetFontObject", "SetRotation",
 	"SetBlendMode", "SetCheckedTexture", "SetDrawBling", "SetDrawEdge", "SetDrawSwipe", "SetHideCountdownNumbers", "SetLooping",
 }) do WIDGET_API[k] = NoOp end
 
@@ -430,6 +438,8 @@ function H.Fake() return setmetatable({}, FakeMeta) end
 
 local World = {}
 World.__index = World
+-- For tools/draw.lua, which draws a world as a picture.
+H.World, H.FrameMethods = World, FrameMethods
 
 -- A fake frame. Named ones are globals in the world, as in the game.
 function World:Frame(name, parent, opts)
@@ -534,8 +544,7 @@ local function ReadFile(rel)
 end
 H.readFile = ReadFile -- a repo file's text, by its path from the repo root
 
--- The .lua files the .toc lists, in load order. The harness reads no XML
--- (OptionsGrid.xml, TICK-0203): the client loads it.
+-- The .lua files the .toc lists, in load order. The harness reads no XML.
 function H.tocFiles()
 	local files = {}
 	for line in ReadFile("HUDini.toc"):gmatch("[^\r\n]+") do
@@ -555,6 +564,8 @@ function World:load(...)
 		local chunk = assert(loadstring(ReadFile(rel), "@" .. rel))
 		setfenv(chunk, self.env)
 		chunk("HUDini", self.ns)
+		-- A test may watch the form before the pages fill it.
+		if rel == "Options/Form.lua" and self.formReady then self.formReady(self.ns.Form) end
 	end
 	return self.ns
 end

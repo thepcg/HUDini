@@ -1,4 +1,4 @@
--- Feed.lua: F.Pattern turns Blizzard's chat strings into Lua patterns, so
+-- Feed/Feed.lua: F.Pattern turns Blizzard's chat strings into Lua patterns, so
 -- the loot feed can read the lines the game prints. The strings here are the
 -- enUS ones, plus the grammar codes other languages use.
 
@@ -36,7 +36,7 @@ H.test("a stack line gives the link and the count", function()
 end)
 
 H.test("the single loot pattern also takes a stack line, so stacks go first", function()
-	-- The count stays in the link. FeedLoot.lua tries the _MULTIPLE strings
+	-- The count stays in the link. Feed/Loot.lua tries the _MULTIPLE strings
 	-- first for this reason; this test says why that order matters.
 	local link = ("You receive loot: [Linen Cloth]x4."):match(F.Pattern("LOOT_ITEM_SELF"))
 	H.eq(link, "[Linen Cloth]x4")

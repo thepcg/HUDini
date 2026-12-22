@@ -1,4 +1,4 @@
--- Alerts.lua when the game hides an answer (TICK-0112). Each test first runs
+-- Alerts/ when the game hides an answer (TICK-0112). Each test first runs
 -- the value that WOULD change an alert, plain, and checks that it does.
 -- Then it flags that same value secret and checks that the alert does what
 -- it does for no answer, and throws nothing. So a missing Plain() fails
@@ -90,12 +90,12 @@ end)
 -- 4. Purgeable buffs on the target
 --------------------------------------------------------------------------------
 
--- The purge icons on the target bar that show, right to left.
+-- The purge icons on the target's plate that show, right to left.
 local function PurgeIcons(w)
-	local bar, out = w.ns.GetBar("targethealth"), {}
+	local bar, out = w.ns.Bars.plates.target, {}
 	for _, f in ipairs(w.frames) do
 		local point, to, rel = f:GetPoint(1)
-		if f:GetParent() == bar and f.tex and point == "RIGHT" and to == bar and rel == "RIGHT" and f:IsShown() then
+		if f.tex and point == "BOTTOMRIGHT" and to == bar and rel == "TOPRIGHT" and f:IsShown() then
 			out[#out + 1] = f
 		end
 	end
@@ -142,10 +142,10 @@ end)
 --------------------------------------------------------------------------------
 
 local function TargetBuffIcon(w)
-	local bar = w.ns.GetBar("targethealth")
+	local bar = w.ns.RightDock()
 	for _, f in ipairs(w.frames) do
 		local point, to, rel = f:GetPoint(1)
-		if f:GetParent() == bar and f.tex and point == "RIGHT" and to == bar and rel == "LEFT" then
+		if f:GetParent() == bar and f.tex and point == "LEFT" and to == bar and rel == "RIGHT" then
 			return f
 		end
 	end

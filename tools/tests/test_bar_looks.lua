@@ -457,7 +457,7 @@ H.test("a color row picks the saved color itself; Cancel puts it back", function
 	for i = 1, 3 do H.ok(math.abs(c[i] - d[i]) <= 0.5 / 255, "Cancel: the color before, " .. i) end
 
 	-- The button's face is the bar as it looks now: a color pick repaints
-	-- it. A timer color also repaints the timer bars (TimerBars.lua keeps
+	-- it. A timer color also repaints the timer bars (Timers/TimerBars.lua keeps
 	-- them), as the Colors page's setter does.
 	local faces, timers = 0, 0
 	ns.RepaintLookButtons = function() faces = faces + 1 end
@@ -551,16 +551,11 @@ H.test("a new look repaints the bound button's strip", function()
 	H.eq(b.strip.lookAsked, ns.TexturePathFor("banded"))
 end)
 
-H.test("the row's settings: fixed defaults, so the page's Defaults resets them", function()
-	local w, ns = World()
-	local made = {}
-	w.env.Settings.RegisterProxySetting = function(_, name, _, _, default, get, set)
-		made[name] = { default = default, get = get, set = set }
-		return made[name]
-	end
-	ns.BarLookSettings(H.Fake(), "health")
-	local tex, grad, col = made.HUDini_look_health_texture, made.HUDini_look_health_gradient,
-		made.HUDini_look_health_color
+H.test("the row's settings: fixed defaults, so Put this page back resets them", function()
+	local _, ns = World()
+	local Get = ns.Form.GetSetting
+	local tex, grad, col = Get("HUDini_look_health_texture"), Get("HUDini_look_health_gradient"),
+		Get("HUDini_look_health_color")
 	H.eq(tex.default, "same")
 	H.eq(grad.default, "off")
 	H.eq(type(col.default), "table", "the fake's hex") -- the fake CreateColor gives a fake
@@ -572,89 +567,17 @@ H.test("the row's settings: fixed defaults, so the page's Defaults resets them",
 	H.eq(ns.BarLookField("power", "texture"), "same")
 end)
 
-H.test("a texture button row gives its label to the settings search", function()
-	local w, ns = World()
-	local tags = {}
-	local init = { AddSearchTags = function(_, ...) for _, t in ipairs({ ... }) do tags[#tags + 1] = t end end }
-	w.env.Settings.CreateElementInitializer = function(template, data)
-		init.template, init.data = template, data
-		return init
-	end
-	local added
-	local layout = { AddInitializer = function(_, i) added = i end }
-	local got = ns.AddLookRow(H.Fake(), layout, { id = "health", label = "Health bar" })
-	H.eq(got, init)
-	H.eq(added, init)
-	H.eq(table.concat(tags, ","), "Health bar")
-	H.eq(init.data.look.id, "health")
-end)
-
--- A frame of the game's SettingsListElementTemplate as this client makes
--- it: the mixin's methods, and no callback list, as its OnLoad never runs
--- (the template has no OnLoad script of its own; only its Tooltip child
--- has one: Blizzard_SettingControls.xml:50-78, wow-ui-source forever
--- 9dc84f0). Init asserts the list is empty and signs up one handle per
--- setting a grayed row reads (.lua:331 and :349-354); Release empties it.
-local function BaseRow(w)
-	local frame = w:Frame(nil, w.env.UIParent)
-	local log = {}
-	frame.OnLoad = function(self)
-		local n = 0
-		self.cbrHandles = {
-			IsEmpty = function() return n == 0 end,
-			Add = function() n = n + 1 end,
-			Unregister = function() n = 0; log[#log + 1] = "unregister" end,
-		}
-	end
-	frame.Init = function(self, init)
-		assert(self.cbrHandles:IsEmpty())
-		for _ in ipairs(init:GetEvaluateStateCVars() or {}) do self.cbrHandles.Add() end
-		self.data = init.data
-		log[#log + 1] = "init"
-	end
-	frame.Release = function(self)
-		self.cbrHandles:Unregister()
-		self.data = nil
-	end
-	return frame, log
-end
-
--- The game's element initializer, as far as the row uses it, with the
--- settings a grayed row reads (GreyUnless in Options.lua).
-local function RowMaker(w)
-	w.env.Settings.CreateElementInitializer = function(template, data)
-		local cvars
-		return { template = template, data = data, AddSearchTags = function() end,
-			AddEvaluateStateCVar = function(_, v) cvars = cvars or {}; cvars[#cvars + 1] = v end,
-			GetEvaluateStateCVars = function() return cvars end }
-	end
-	return { AddInitializer = function() end }
-end
-
--- Draw, free, draw again on the same pooled frame, grayed by one setting.
--- part: the row's HUDini child; bound: its bound field.
-local function PoolTwice(w, init, part, bound)
-	init:AddEvaluateStateCVar("HUDini_showHealth")
-	H.eq(init.GetExtent and init:GetExtent(), 26, "26 high, as the game's rows")
-	local frame, log = BaseRow(w)
-	local ok, err = pcall(init.InitFrame, init, frame)
-	H.ok(ok, "no Lua error: " .. tostring(err))
-	H.eq(log[1], "init", "the game's Init ran")
-	local x = frame[part]
-	H.ok(x and x:IsShown() and x[bound], "it shows, bound")
-	init.Resetter(init, frame)
-	H.eq(log[2], "unregister", "a freed row lets the game's list go")
-	H.eq(x[bound], nil, "and its own part")
-	ok, err = pcall(init.InitFrame, init, frame)
-	H.ok(ok, "the pooled frame draws again, its list empty: " .. tostring(err))
-	H.ok(x:IsShown() and x[bound], "bound again")
-end
-
-H.test("TICK-0240: a texture button row draws on the game's base row, whose OnLoad never ran", function()
-	local w, ns = World()
-	local init = ns.AddLookRow(H.Fake(), RowMaker(w), { id = "health", label = "Health bar" })
-	H.ok(init, "a row")
-	PoolTwice(w, init, "hudiniLook", "look")
+H.test("a texture button row holds its bar and its words", function()
+	local _, ns = World()
+	local page = ns.Form.Page("test", "test")
+	ns.BarLookSettings(page, "health", "again")
+	local row = ns.Form.CreateElementInitializer({ name = "Health bar", look = { id = "health" } })
+	H.eq(row.kind, "look")
+	H.eq(#page.settings, 3, "texture, gradient, its color")
+	local added = ns.AddLookRow(page, page, { id = "power", label = "Power bar", name = "power_again" })
+	H.eq(page.rows[1], added, "on the page")
+	H.eq(added.data.name, "Power bar")
+	H.eq(added.data.look.id, "power")
 end)
 
 --------------------------------------------------------------------------------
@@ -696,10 +619,12 @@ H.test("with 10 files Use this file is gray, and a removed file frees it", funct
 	local win = ns.OpenCustomTexture("xp", "XP bar")
 	local p = win.parts
 	p.box:SetText("Interface\\AddOns\\Mine\\New.tga")
-	H.eq(p.use:IsEnabled(), false)
+	H.eq(p.use.live, false)
+	H.eq(p.err:GetText(), ns.Text("look.custom.full"), "and the window says why")
 	p.rows[1].x:GetScript("OnClick")(p.rows[1].x)
 	H.eq(#ns.CustomTextures(), 9)
-	H.eq(p.use:IsEnabled(), true)
+	H.eq(p.use.live, true)
+	H.eq(p.err:GetText(), "")
 end)
 
 H.test("a broken saved list of custom files gives no Lua error", function()
@@ -778,13 +703,8 @@ H.test("the color setting: a hex default, and the default saved as it is", funct
 		local function N(i) return tonumber(hex:sub(i, i + 1), 16) / 255 end
 		return { r = N(3), g = N(5), b = N(7) }
 	end
-	local made = {}
-	w.env.Settings.RegisterProxySetting = function(_, name, _, _, default, get, set)
-		made[name] = { default = default, get = get, set = set }
-		return made[name]
-	end
-	ns.BarLookSettings(H.Fake(), "health")
-	local col = made.HUDini_look_health_color
+	local page = ns.Form.Page("test", "test")
+	local col = select(3, ns.BarLookSettings(page, "health", "again"))
 	local d = ns.BarLookDefault("health", "color")
 	H.eq(col.default, w.env.CreateColor(d[1], d[2], d[3]).GenerateHexColor())
 	H.eq(col.get(), col.default)
@@ -835,18 +755,14 @@ end)
 
 H.test("the timer bar's own color setting: Defaults clears it", function()
 	local w, ns = World()
-	local made = {}
-	w.env.Settings.RegisterProxySetting = function(_, name, _, label, default, get, set)
-		made[name] = { label = label, default = default, get = get, set = set }
-		return made[name]
-	end
 	w.env.CreateColorFromHexString = function(hex)
 		local function N(i) return tonumber(hex:sub(i, i + 1), 16) / 255 end
 		return { r = N(3), g = N(5), b = N(7) }
 	end
 	local id = ns.TimerLookId("Evocation")
-	local four = select(4, ns.BarLookSettings(H.Fake(), id, "cd_Evocation_look"))
-	local own = made.HUDini_cd_Evocation_look_base
+	local page = ns.Form.Page("test", "test")
+	local four = select(4, ns.BarLookSettings(page, id, "again"))
+	local own = ns.Form.GetSetting("HUDini_again_base")
 	H.ok(own ~= nil and own == four, "a fourth setting for a timer bar")
 	H.eq(own.default, "", "none by default")
 	H.eq(own.get(), "")
@@ -855,5 +771,18 @@ H.test("the timer bar's own color setting: Defaults clears it", function()
 	own.set(own.default)
 	H.eq(ns.BarLookField(id, "base"), nil, "Defaults: the Timer bar color again")
 	H.eq(own.label, ns.Text("opt.look.timerBase"), "named This bar's color, not the Colors page's Timer bar (TICK-0259)")
-	H.eq(select(4, ns.BarLookSettings(H.Fake(), "health")), nil, "no fourth for an Each bar row")
+	H.eq(select(4, ns.BarLookSettings(page, "health", "health_again")), nil, "no fourth for an Each bar row")
+end)
+
+-- On a target's 30 pixel icons "53m" ran over the next icon: the numbers
+-- kept the game's large size (DK, 2026-12-22).
+H.test("the time on a small icon takes the small font", function()
+	local w = H.world()
+	local ns = w:loadAddon()
+	local cd = w.env.CreateFrame("Cooldown")
+	local font
+	rawset(cd, "SetCountdownFont", function(_, name) font = name end)
+	ns.SmallCountdown(cd)
+	H.eq(font, "NumberFontNormalSmall")
+	ns.SmallCountdown(w.env.CreateFrame("Cooldown")) -- a client without the call
 end)

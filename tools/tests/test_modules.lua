@@ -148,7 +148,7 @@ H.test("each setting has one default, and a fresh install gets them", function()
 	H.eq(ns.defaults.moveWindows, false, "mover default")
 	H.eq(db.showFeed, true, "fresh DB: feed")
 	H.eq(db.feedTime, 15, "fresh DB: feed time")
-	H.eq(db.xpHeight, 16, "fresh DB: XP height")
+	H.eq(db.xpHeight, 3, "fresh DB: XP height")
 	H.eq(db.moveWindows, false, "fresh DB: mover")
 
 	H.ok(not pcall(ns.NewModule, "feed", {}), "a second module named feed is an error")

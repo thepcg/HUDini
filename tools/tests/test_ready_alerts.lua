@@ -646,27 +646,27 @@ local SOUNDKIT_IDS = {
 H.test("alert sounds: every one is a game sound kit, and each key plays its own", function()
 	local ns, w = World()
 	local rows = {}
-	for key, kit, const in H.readFile("Sounds.lua"):gmatch('{ "(%w+)",%s*(%d+),%s*%d+ }, %-%- ([%u_%d]+)') do
+	for key, kit, const in H.readFile("Sound/Sounds.lua"):gmatch('{ "(%w+)",%s*(%d+),%s*%d+ }, %-%- ([%u_%d]+)') do
 		rows[#rows + 1] = key
 		H.eq(SOUNDKIT_IDS[const], tonumber(kit), key .. ": the SOUNDKIT ID of " .. const)
 		w.sounds = {}
-		H.eq(ns.PlayAlertSound(key), tonumber(kit), key .. " plays")
+		H.eq(ns.PlaySoundChoice(key), tonumber(kit), key .. " plays")
 		H.eq(#w.sounds, 1, key .. ": once")
 	end
 	local game = {}
-	for i = 1, #rows do game[i] = ns.AlertSounds()[i] end
+	for i = 1, #rows do game[i] = ns.SoundKeys()[i] end
 	H.eq(table.concat(rows, " "), table.concat(game, " "), "every game row read, first, in menu order")
-	H.eq(#ns.AlertSounds(), #rows + VOICE_COUNT, "then the voice sounds")
+	H.eq(#ns.SoundKeys(), #rows + VOICE_COUNT, "then the voice sounds")
 	H.ok(#rows >= 2, "a list")
 	H.ok(ns.READY_SOUND_DEFAULT ~= ns.MISSING_SOUND_DEFAULT, "the two defaults differ")
 	local listed = {}
-	for _, key in ipairs(ns.AlertSounds()) do listed[key] = true end
+	for _, key in ipairs(ns.SoundKeys()) do listed[key] = true end
 	H.ok(listed[ns.READY_SOUND_DEFAULT] and listed[ns.MISSING_SOUND_DEFAULT], "both defaults are in the list")
-	local keys = ns.AlertSounds()
+	local keys = ns.SoundKeys()
 	keys[1] = "changed"
-	H.ok(ns.AlertSounds()[1] ~= "changed", "a copy: a caller cannot change the list")
+	H.ok(ns.SoundKeys()[1] ~= "changed", "a copy: a caller cannot change the list")
 	w.sounds = {}
-	H.eq(ns.PlayAlertSound("nope"), 8959, "an unknown key: the raid warning")
+	H.eq(ns.PlaySoundChoice("nope"), 8959, "an unknown key: the raid warning")
 end)
 
 -- TICK-0168: the game's buff-end sound takes a sound file, not a kit
@@ -675,12 +675,12 @@ end)
 H.test("alert sounds: the buff-missing sound gives the picked row's file", function()
 	local ns = World()
 	local n = 0
-	for key, file in H.readFile("Sounds.lua"):gmatch('{ "(%w+)",%s*%d+,%s*(%d+) }, %-%- [%u_%d]+') do
+	for key, file in H.readFile("Sound/Sounds.lua"):gmatch('{ "(%w+)",%s*%d+,%s*(%d+) }, %-%- [%u_%d]+') do
 		n = n + 1
 		ns.ClassDB().keepUpSound = key
 		H.eq(ns.MissingSoundFile(), tonumber(file), key .. ": its file")
 	end
-	H.eq(n + VOICE_COUNT, #ns.AlertSounds(), "every game row has a file")
+	H.eq(n + VOICE_COUNT, #ns.SoundKeys(), "every game row has a file")
 	ns.ClassDB().keepUpSound = true
 	H.eq(ns.MissingSoundFile(), 567397, "on: the default's file (raid warning)")
 	ns.ClassDB().keepUpSound = false
@@ -707,13 +707,13 @@ end
 H.test("voice sounds: each plays its file on the Master channel, after the game's sounds", function()
 	local ns, w = World()
 	Voiced(w)
-	local keys = ns.AlertSounds()
+	local keys = ns.SoundKeys()
 	for i, name in ipairs(VOICES) do
 		local key = "voice" .. name
 		H.eq(keys[#keys - #VOICES + i], key, key .. ": in menu order, after the game's")
-		H.ok(ns.IsAlertSound(key), key .. ": a sound of the list")
+		H.ok(ns.IsSoundKey(key), key .. ": a sound of the list")
 		w.files, w.sounds = {}, {}
-		H.eq(ns.PlayAlertSound(key), VoicePath(name), key .. " plays its file")
+		H.eq(ns.PlaySoundChoice(key), VoicePath(name), key .. " plays its file")
 		H.eq(table.concat(w.files, " "), VoicePath(name) .. "@Master", key .. ": once, on Master")
 		H.eq(#w.sounds, 0, key .. ": no game sound")
 		H.eq(H.readFile("Media/Sounds/" .. name .. ".ogg") ~= nil, true, name .. ".ogg is in the addon")
@@ -724,14 +724,14 @@ H.test("voice sounds: a file the game cannot play falls back to the default, the
 	local ns, w = World()
 	Voiced(w)
 	w.noFile[VoicePath("Kick")] = true
-	H.eq(ns.PlayAlertSound("voiceKick", "readyCheck"), SOUND, "the default")
+	H.eq(ns.PlaySoundChoice("voiceKick", "readyCheck"), SOUND, "the default")
 	H.eq(table.concat(w.sounds, " "), tostring(SOUND), "one game sound")
 	w.sounds = {}
 	w.env.PlaySound = function(kit) table.insert(w.sounds, kit) if kit == 8959 then return true end end
-	H.eq(ns.PlayAlertSound("voiceKick", "readyCheck"), 8959, "then the raid warning")
+	H.eq(ns.PlaySoundChoice("voiceKick", "readyCheck"), 8959, "then the raid warning")
 	H.eq(table.concat(w.sounds, " "), SOUND .. " 8959")
 	w.env.PlaySoundFile = nil -- a client with no PlaySoundFile
-	H.eq(ns.PlayAlertSound("voiceStab", "readyCheck"), 8959, "no error")
+	H.eq(ns.PlaySoundChoice("voiceStab", "readyCheck"), 8959, "no error")
 end)
 
 H.test("voice sounds: a cooldown, ready and buff-missing pick is kept after a reload", function()
@@ -753,7 +753,7 @@ H.test("voice sounds: a cooldown, ready and buff-missing pick is kept after a re
 end)
 
 -- TICK-0203 (D-048): each cooldown has its own glow and its own sound, each
--- on its own switch. The timer bar is TimerBars.lua's (test_timer_bars).
+-- on its own switch. The timer bar is Timers/TimerBars.lua's (test_timer_bars).
 local PING, WHISPER = 3175, 3081
 
 H.test("cooldown parts: the glow alone glows with no sound", function()
@@ -1106,7 +1106,7 @@ H.test("cooldown parts: a held glow goes out after 60 s at most", function()
 	H.eq(Lit(ns, HEROISM), false, "out at 60 s")
 end)
 
--- TICK-0232 (D-051): each sound is saved with its volume (Sounds.lua). A
+-- TICK-0232 (D-051): each sound is saved with its volume (Sound/Sounds.lua). A
 -- voice at a lower volume plays its quieter copy, <Name>_NN.ogg.
 local function QuietPath(name, volume)
 	return (VoicePath(name):gsub("%.ogg$", "_" .. volume .. ".ogg"))

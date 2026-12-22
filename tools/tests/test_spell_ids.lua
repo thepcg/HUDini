@@ -1,6 +1,6 @@
 -- Spells in the client's language (TICK-0024). Data names spells in enUS;
 -- on another client each name becomes the game's own, from a spell ID
--- (Classes.lua SPELL_IDS, or a class file's ids). An English client does
+-- (Spells/Names.lua SPELL_IDS, or a class file's ids). An English client does
 -- not change. Also the fishing pole by its weapon kind, the creature type
 -- "Not specified" by its type ID, and /hud debug ids.
 
@@ -132,10 +132,10 @@ H.test("a German paladin's blessing on the target counts as theirs: no target bu
 	w.hasTarget = true
 	w:fire("PLAYER_TARGET_CHANGED")
 	local function Shown()
-		local bar = ns.GetBar("targethealth")
+		local bar = ns.RightDock()
 		for _, f in ipairs(w.frames) do
 			local point, to, rel = f:GetPoint(1)
-			if f:GetParent() == bar and f.tex and point == "RIGHT" and to == bar and rel == "LEFT" then
+			if f:GetParent() == bar and f.tex and point == "LEFT" and to == bar and rel == "RIGHT" then
 				return f:IsShown()
 			end
 		end

@@ -1,4 +1,4 @@
--- The target's name, level and info line (Bars.lua ns.UpdateTargetText) when
+-- The target's name, level and info line (Bars/ ns.UpdateTargetText) when
 -- the game hides an answer (TICK-0110). Each secret test flags the very value
 -- that WOULD change the text (a player: true; a boss: -1; a foe: true), so
 -- only Plain() keeps the text as it is for an unknown answer: a missing

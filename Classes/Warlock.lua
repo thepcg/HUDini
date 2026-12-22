@@ -1,7 +1,7 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Warlock
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 ----------------------------------------------------------------------------]]
 
 local ADDON, ns = ...
@@ -20,7 +20,7 @@ local ADDON, ns = ...
 -- keep up.
 --
 -- Detect Invisibility needs no group: all three ranks carry that one name
--- on Forever [FA], and Auras.lua counts it as a buff for one job.
+-- on Forever [FA], and Auras/ counts it as a buff for one job.
 --
 -- Only one armor can be on, so each counts as on while the other is.
 -- Without that, the armor you are not wearing is always "missing", and the
@@ -44,7 +44,7 @@ ns.RegisterClass("WARLOCK", {
 	purge     = "Devour Magic", -- Felhunter: eats a magic buff off a foe
 	auraMap   = auraMap,
 	powers    = { "MANA" },
-	-- Your armor, watched in a fight (TICK-0216, as the Mage's). Auras.lua
+	-- Your armor, watched in a fight (TICK-0216, as the Mage's). Auras/
 	-- learns it too, but only once it has seen it on you; this list works
 	-- from the first fight. The first spell you know shows: Demon Armor
 	-- from level 20, else Demon Skin. The auraMap pair counts either as on.

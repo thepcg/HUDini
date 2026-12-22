@@ -22,7 +22,7 @@ local Icon -- a fake icon, below
 -- are secret (C_Secrets.ShouldAurasBeSecret); in a fight (w.combat) or
 -- then, each icon refuses HUDini, and w.refused counts the tries. w.pet: the spell names
 -- your pet knows. w.raid: the debuffs the HARMFUL|RAID filter lists, for
--- the dispel voice (Alerts.lua). w.played: the sounds played.
+-- the dispel voice (Alerts/). w.played: the sounds played.
 local function World(o)
 	o = o or {}
 	local w = H.world()
@@ -66,17 +66,17 @@ local function World(o)
 		end
 		return false
 	end
-	-- The edge reads no aura: every read from TargetDebuffs.lua is counted
+	-- The edge reads no aura: every read from Auras/AuraRows.lua is counted
 	-- (other parts of HUDini read auras for their own work).
 	w.auraReads = 0
 	local function Count()
-		if debug.traceback():find("TargetDebuffs.lua", 1, true) then w.auraReads = w.auraReads + 1 end
+		if debug.traceback():find("Auras/AuraRows.lua", 1, true) then w.auraReads = w.auraReads + 1 end
 	end
 	for _, name in ipairs({ "GetAuraDataByIndex", "GetAuraDataBySpellName", "GetPlayerAuraBySpellID",
 			"GetAuraDataByAuraInstanceID", "GetAuraDispelTypeColor", "GetUnitAuras" }) do
 		env.C_UnitAuras[name] = Count
 	end
-	-- The dispel voice's look (Alerts.lua) reads the RAID list.
+	-- The dispel voice's look (Alerts/) reads the RAID list.
 	env.C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
 		Count()
 		if unit == "player" and filter == "HARMFUL|RAID" then return w.raid[i] end
@@ -223,12 +223,11 @@ H.test("the edge sits under the icon's art, a pixel past it on each side", funct
 	local b = Dress(w, ns)
 	local edge = b.dispel[1].t
 	H.eq(b.layers[edge], "BACKGROUND", "under the art")
-	H.eq(edge:GetNumPoints(), 2, "two points")
-	local p, to, rp, x, y = edge:GetPoint(1)
-	H.eq(p .. rp .. x .. "," .. y, "TOPLEFTTOPLEFT-1,1", "a pixel up and left")
+	local p, to, rp, x = edge:GetPoint(1)
+	H.eq(p .. rp .. x, "LEFTLEFT0", "one pixel left of the art, which starts at 1")
 	H.ok(rawequal(to, b), "of the icon")
-	p, to, rp, x, y = edge:GetPoint(2)
-	H.eq(p .. rp .. x .. "," .. y, "BOTTOMRIGHTBOTTOMRIGHT1,-1", "a pixel down and right")
+	H.eq(edge:GetWidth(), 18, "a 16 pixel picture and a pixel on each side")
+	H.eq(edge:GetHeight(), 18, "above and under it too")
 end)
 
 H.test("a type whose spell you do not know yet gets no edge, until you learn it", function()
@@ -494,7 +493,7 @@ H.test("a new icon after a change gets the map as it is now", function()
 end)
 
 -- DK (TICK-0268): whenever a dispel voice plays, the debuff that set it off
--- has the red edge. The voice (Alerts.lua) and the edge map ask the same
+-- has the red edge. The voice (Alerts/) and the edge map ask the same
 -- spell check, so they cannot part: a pet's cure, a debuff a fight hides
 -- from the first look, a class with one cure or two. Each case: one look
 -- (a UNIT_AURA); the voice plays or not, and when it plays, the debuff's

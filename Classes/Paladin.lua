@@ -1,12 +1,12 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Paladin
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 ----------------------------------------------------------------------------]]
 
 local ADDON, ns = ...
 
--- No aura in keepUp: an aura never ends, so Auras.lua learns each one you
+-- No aura in keepUp: an aura never ends, so Auras/ learns each one you
 -- use as a buff to reapply. A seal lasts 30 seconds, so it is the one to
 -- keep up in a fight. On Forever, Judgement does not spend the seal (spell
 -- 20271, client build 1.60.1.70862: "Does not consume the Seal."), so a
@@ -101,7 +101,7 @@ ns.RegisterClass("PALADIN", {
 	dispel    = { Magic   = "Cleanse",    -- level 42
 	              Poison  = "Purify",     -- level 8
 	              Disease = "Purify" },
-	-- Any seal on counts (Auras.lua, KeepUpState), so a tank in Seal of Fury
+	-- Any seal on counts (Auras/, KeepUpState), so a tank in Seal of Fury
 	-- gets no icon.
 	keepUp    = { "Seal of Righteousness", "Seal of Fury", "Seal of the Crusader",
 		"Seal of Command", "Seal of Wisdom", "Seal of Light", "Seal of Justice" },

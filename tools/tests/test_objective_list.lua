@@ -1,4 +1,4 @@
--- Core.lua (TICK-0256, D-053): Hide objective list. HUDini hides the game's
+-- Blizzard/Frames.lua (TICK-0256, D-053): Hide objective list. HUDini hides the game's
 -- objective list (ObjectiveTrackerFrame) while hideBlizzardObjectives is on:
 -- alpha 0 on the list and the mouse off under it, again after each layout,
 -- in a fight too; back at once when off, and shown while Edit Mode is open.

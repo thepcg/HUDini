@@ -1,5 +1,5 @@
 -- The sound choice, its play function and the sound picker (TICK-0232,
--- D-051; Sounds.lua). A saved bare key plays at full volume as before; a
+-- D-051; Sound/Sounds.lua). A saved bare key plays at full volume as before; a
 -- game sound plays through C_Sound.PlaySound with its volume, or
 -- PlaySound at full volume on a client without it; a voice plays its
 -- quieter copy, or the full file when the client cannot find the copy; the
@@ -248,7 +248,7 @@ H.test("Every quieter copy is in the public file list", function()
 	local listed = {}
 	for line in f:lines() do listed[line:gsub("\r$", "")] = true end
 	f:close()
-	H.ok(listed["Sounds.lua"])
+	H.ok(listed["Sound/Sounds.lua"])
 	for _, key in ipairs(ns.SoundKeys()) do
 		local name = key:match("^voice(.+)$")
 		if name then
@@ -342,10 +342,10 @@ H.test("Off saves false and turns the slider off; the volume stays", function()
 	H.eq(ns.PickSound(p, "off"), true)
 	H.eq(box.v, false)
 	H.eq(#heard, 0, "Off plays nothing")
-	H.ok(p.volume.__h.disabled)
+	H.eq(p.volume.live, false)
 	ns.PickSound(p, "mapPing")
 	H.eq(box.v.volume, 50, "the last volume")
-	H.ok(not p.volume.__h.disabled)
+	H.eq(p.volume.live, true)
 end)
 
 H.test("The slider saves the new volume and plays the sound at it", function()
@@ -379,21 +379,21 @@ H.test("A gray picker turns off its list and slider and picks nothing", function
 	local p, box = Picker(w, ns, { key = "coins", volume = 50 }, {
 		enabled = function() return not gray end,
 	})
-	H.eq(p.menu:IsEnabled(), false, "the list is off")
-	H.eq(p.volume:IsEnabled(), false, "the slider is off")
-	H.eq(p:GetAlpha(), 0.5, "half alpha")
+	H.eq(p.menu.live, false, "the list is off")
+	H.eq(p.volume.live, false, "the slider is off")
+	H.eq(p.menu:GetAlpha(), ns.Widgets.GRAY, "see-through")
 	H.eq(ns.PickSound(p, "mapPing"), false, "a pick saves nothing")
 	H.eq(ns.PickSound(p, "off"), false, "Off saves nothing")
 	H.eq(ns.PickVolume(p, 25), false, "the slider saves nothing")
 	H.eq(box.sets, 0)
 	H.eq(#heard, 0, "no preview")
 	ns.RepaintSoundPickers()
-	H.eq(p.volume:IsEnabled(), false, "a repaint keeps it gray")
+	H.eq(p.volume.live, false, "a repaint keeps it gray")
 	gray = false
 	ns.RepaintSoundPickers()
-	H.eq(p.menu:IsEnabled(), true, "on again: the list")
-	H.eq(p.volume:IsEnabled(), true, "on again: the slider")
-	H.eq(p:GetAlpha(), 1, "on again: full alpha")
+	H.eq(p.menu.live, true, "on again: the list")
+	H.eq(p.volume.live, true, "on again: the slider")
+	H.eq(p.menu:GetAlpha(), 1, "on again: full alpha")
 	H.eq(ns.PickVolume(p, 25), true, "on again: the slider saves")
 	H.eq(box.v.volume, 25)
 end)
@@ -401,9 +401,9 @@ end)
 H.test("Without enabled a picker is never gray; Off still turns the slider off", function()
 	local w, ns = World()
 	local p = Picker(w, ns, false)
-	H.eq(p.menu:IsEnabled(), true)
-	H.eq(p.volume:IsEnabled(), false, "Off: the slider is off")
-	H.eq(p:GetAlpha(), 1)
+	H.eq(p.menu.live, true)
+	H.eq(p.volume.live, false, "Off: the slider is off")
+	H.eq(p.menu:GetAlpha(), 1)
 end)
 
 H.test("The default (true) shows the default sound picked", function()
@@ -437,77 +437,13 @@ H.test("An unbound picker reads and writes nothing", function()
 	H.eq(#heard, 0)
 end)
 
--- A frame of the game's SettingsListElementTemplate as this client makes
--- it: the mixin's methods, and no callback list, as its OnLoad never runs
--- (the template has no OnLoad script of its own; only its Tooltip child
--- has one: Blizzard_SettingControls.xml:50-78, wow-ui-source forever
--- 9dc84f0). Init asserts the list is empty and signs up one handle per
--- setting a grayed row reads (.lua:331 and :349-354); Release empties it.
-local function BaseRow(w)
-	local frame = w:Frame(nil, w.env.UIParent)
-	local log = {}
-	frame.OnLoad = function(self)
-		local n = 0
-		self.cbrHandles = {
-			IsEmpty = function() return n == 0 end,
-			Add = function() n = n + 1 end,
-			Unregister = function() n = 0; log[#log + 1] = "unregister" end,
-		}
-	end
-	frame.Init = function(self, init)
-		assert(self.cbrHandles:IsEmpty())
-		for _ in ipairs(init:GetEvaluateStateCVars() or {}) do self.cbrHandles.Add() end
-		self.data = init.data
-		log[#log + 1] = "init"
-	end
-	frame.Release = function(self)
-		self.cbrHandles:Unregister()
-		self.data = nil
-	end
-	return frame, log
-end
-
--- The game's element initializer, as far as the row uses it, with the
--- settings a grayed row reads (GreyUnless in Options.lua).
-local function RowMaker(w)
-	w.env.Settings.CreateElementInitializer = function(template, data)
-		local cvars
-		return { template = template, data = data, AddSearchTags = function() end,
-			AddEvaluateStateCVar = function(_, v) cvars = cvars or {}; cvars[#cvars + 1] = v end,
-			GetEvaluateStateCVars = function() return cvars end }
-	end
-	return { AddInitializer = function() end }
-end
-
--- Draw, free, draw again on the same pooled frame, grayed by one setting.
--- part: the row's HUDini child; bound: its bound field.
-local function PoolTwice(w, init, part, bound)
-	init:AddEvaluateStateCVar("HUDini_showHealth")
-	H.eq(init.GetExtent and init:GetExtent(), 26, "26 high, as the game's rows")
-	local frame, log = BaseRow(w)
-	local ok, err = pcall(init.InitFrame, init, frame)
-	H.ok(ok, "no Lua error: " .. tostring(err))
-	H.eq(log[1], "init", "the game's Init ran")
-	local x = frame[part]
-	H.ok(x and x:IsShown() and x[bound], "it shows, bound")
-	init.Resetter(init, frame)
-	H.eq(log[2], "unregister", "a freed row lets the game's list go")
-	H.eq(x[bound], nil, "and its own part")
-	ok, err = pcall(init.InitFrame, init, frame)
-	H.ok(ok, "the pooled frame draws again, its list empty: " .. tostring(err))
-	H.ok(x:IsShown() and x[bound], "bound again")
-end
-
-H.test("TICK-0240: a sound row draws on the game's base row, whose OnLoad never ran", function()
-	local w, ns = World()
-	local init = ns.AddSoundRow(nil, RowMaker(w), { label = "Ready",
-		get = function() end, set = function() end })
-	H.ok(init, "a row")
-	PoolTwice(w, init, "hudiniSound", "bind")
-end)
-
-H.test("A row of its own needs the game's settings rows", function()
-	local w, ns = World()
-	H.eq(ns.AddSoundRow(nil, nil, { get = function() end, set = function() end }), nil)
-	local _ = w
+H.test("A sound row holds its picker's words and what it reads", function()
+	local _, ns = World()
+	local page = ns.Form.Page("test", "test")
+	local bind = { label = "Ready", get = function() end, set = function() end }
+	local row = ns.AddSoundRow(page, page, bind)
+	H.eq(page.rows[1], row, "on the page")
+	H.eq(row.kind, "sound")
+	H.eq(row.data.name, "Ready")
+	H.eq(row.data.sound, bind)
 end)

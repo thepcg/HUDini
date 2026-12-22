@@ -108,7 +108,7 @@ H.test("a preferred entry with no spell ID: its talent rank decides", function()
 	H.eq(Pick(ns), "Lightning Shield", "taken back")
 end)
 
-H.test("a preferred entry with an ID Auras.lua keeps: its talent rank decides at once", function()
+H.test("a preferred entry with an ID HUDini keeps: its talent rank decides at once", function()
 	local w, ns = World(LIST, { ["Lightning Shield"] = true }, { { "Maelstrom Weapon", 3 } })
 	On(w, "Lightning Shield", 3)
 	H.eq(Pick(ns), "Lightning Shield", "no ID")

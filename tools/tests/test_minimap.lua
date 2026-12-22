@@ -181,12 +181,9 @@ end)
 H.test("in a fight the options say they cannot open; setup waits for the fight's end", function()
 	local w = H.world()
 	local ns = w:loadAddon()
-	local opened = 0
-	ns.category = { GetID = function() return 7 end }
-	w.env.Settings.OpenToCategory = function(id) H.eq(id, 7); opened = opened + 1 end
 	w.combat = true
 	w:Run(Button(w), "OnClick", "LeftButton")
-	H.eq(opened, 0, "the panel is not opened in a fight")
+	H.ok(not ns.OptionsShown(), "they do not open in a fight")
 	H.ok(H.printed(w, "|cff33ccffHUDini|r: " .. ns.TEXT[0]["options.inCombat"]))
 	w:Run(Button(w), "OnClick", "RightButton")
 	H.ok(H.printed(w, "Setup will open after combat."))
@@ -199,7 +196,7 @@ H.test("in a fight the options say they cannot open; setup waits for the fight's
 	w.combat = false
 	w:fire("PLAYER_REGEN_ENABLED")
 	ns.OpenOptions()
-	H.eq(opened, 1, "after the fight it opens")
+	H.ok(ns.OptionsShown(), "after the fight they open")
 end)
 
 H.test("the .toc names the top-hat icon and the three menu functions", function()

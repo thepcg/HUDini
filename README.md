@@ -44,7 +44,7 @@ Classes with the appropriate abilities can also receive:
 - Icons for enemy buffs that match your removal ability.
 - A reminder when your chosen combat buff is missing, with a sound if you want one.
 
-These alerts depend on the spells you know and the information the client provides. Choose the abilities they use on the **Your class** page.
+These alerts depend on the spells you know and the information the client provides. Choose the ability and the sound of each one under **Alerts** in the options.
 
 > A useful reminder should arrive before the mistake becomes an anecdote.
 
@@ -60,7 +60,7 @@ Message timers can pause during combat, giving you time to read afterward. New m
 
 Keep the original game displays you like. Hide the ones HUDini replaces. You can also make bag buttons, menu buttons, and the minimap appear only on hover, or temporarily move and resize supported game windows. In your bags, a green +N can mark gear your class can wear now when its item level beats what you wear in that slot, and a gold + when its stat changes add up to a gain. Sell marks, on from the start, edge the gear you may want to sell to a vendor: copper for white (common) armor and weapons, rose for soulbound gear your class cannot use, that is not your armor type, or that is no upgrade. The tools of a profession you have get no edge. A "Delete lowest value item" button beside your bags deletes the bag slot of gray items worth least, one slot per click.
 
-These conveniences are **off until you choose them**. HUDini does not hide the game's action bars for you.
+Hiding frames, hover, moving windows and the +N numbers are **off until you choose them**. The sell marks and the delete button start on; both have a switch under **Extras**. HUDini does not hide the game's action bars for you.
 
 ## Install
 
@@ -79,7 +79,7 @@ The setup guide opens on your first login with the addon enabled.
 
 > You were promised a setup wizard. The makers of this addon appear to have taken that rather literally.
 
-**HUDini setup** introduces the display and walks you through six configuration steps. Choose the information you want, settle the HUD and feed into comfortable positions, and decide how much of the original interface should remain in view.
+**HUDini setup** introduces the display and walks you through a few short steps. Choose the information you want, settle the HUD and feed into comfortable positions, and decide how much of the original interface should remain in view.
 
 Choices marked **(default)** provide a starting point. **Changes take effect as you make them.** Selecting **Finish for now**, or pressing Escape, keeps your choices and locks the displays in place.
 
@@ -92,17 +92,17 @@ Prefer steady company? Choose **Always visible** to keep the main HUD shown when
 | Open all settings | `/hud` |
 | Run setup again with your current choices | `/hud setup` |
 | Find out why the main HUD is visible or hidden | `/hud why` |
-| Move the HUD, feed and timer bars | `/hud unlock`, drag their highlighted boxes, then `/hud lock` |
+| Move the HUD, feed and timer bars | **Move your HUD** in the options, or `/hud unlock`, drag the blue boxes, then `/hud lock` |
 | See a demonstration with sample information | `/hud test`; run it again to finish |
 | Find a command | `/hud help` |
 
-The HUD stays visible while Options is open so you can see your adjustments. Each class remembers its own HUD position. Combat ends the sample demonstration.
+While the options are open the whole HUD shows, with samples of a pet, a party and a target's target where you have none. Click a part of it to change that part. Each class remembers its own HUD position. Combat ends the sample demonstration.
 
 You can also use the minimap button: **left-click for Options, right-click for setup**.
 
 ## A quieter screen, at your own pace
 
-Start with **Options > AddOns > HUDini > Game frames**. Choose which original frames to hide, which controls should appear on hover, and whether supported game windows should be movable.
+Type `/hud` and choose **Game frames**. Choose which original frames to hide, and which controls should appear on hover. Movable game windows, bag helpers, and other small extras are under **Extras**.
 
 Hiding the original player, target, or cast frame requires the corresponding HUDini bars. Hiding the original experience bar is independent, so enable HUDini's experience bar separately if you want a replacement.
 
@@ -128,21 +128,17 @@ In the game's **Edit Mode**, select each **End Cap** at the ends of Action Bar 1
 
 ## Make it yours
 
-Open settings with `/hud` or through **Options > AddOns > HUDini**. Common choices come first; more detailed controls sit under **Advanced** where available.
+Open the options with `/hud`. They open beside the HUD: **click a part of the HUD and its options appear.** Every change shows on the HUD at once. The search box finds any option by a word of its name, and what you set once is folded away under **More**.
 
-| Page | What you can arrange |
+| Tab | What you can arrange |
 |---|---|
-| **HUDini** | Presets, setup, the minimap button, About, position, scale, visibility conditions, fade duration, and the guide's flair. |
-| **Icons** | Rows or packed layout, sort order, size, spacing, growth direction, icon details, and which action bars to read. |
-| **Bars** | Player and target information, health-bar clicks, class resources, fonts, and dimensions. |
-| **Textures** | The fill of every bar, and for each bar its own texture, a gradient, or an image file of your own. |
-| **Colors** | The colors of your bars, target reactions, and target casts. |
-| **Alerts** | Class ability alerts and other reminders; sound alerts for combat start and end, low health, low mana, and honorable kills. |
-| **Your class** | Abilities used for interrupts, dispels, enemy-buff removal, and combat-buff reminders; the ammo alert; the pet alert for Hunters and Warlocks; the resource to track; learned buffs; a sound for each class alert; the class resource bar's texture; and a ready glow, a timer bar with its texture, and a sound with its volume for each cooldown you pick. Choices are shared by characters of that class. |
-| **Feed** | Event types, larger announcements, optional hints, appearance, message timing, and filters. |
-| **Game frames** | Original displays, hover behavior, bag upgrade numbers, sell marks and the gray item button, movable windows, the date and time on chat lines, a ring around your cursor, a mute for player emote sounds, and a mute for each of your character's error voice lines. |
+| **My HUD** | One page for each part: the whole HUD, when it shows, you, your pet, your target, your party, and the icons. Each part's texture and colors are with the part. |
+| **Alerts** | Every alert with its switch, its spell and its sound together. **Your spells** has a glow, a timer bar and a sound for each spell of your class; **Timer bars** says how those bars look. |
+| **Feed** | How the feed looks and which news it shows. A switch for each kind is under More. |
+| **Game frames** | Which original frames to hide, and which to show on hover. |
+| **Extras** | Bag upgrade numbers, sell marks and the gray item button, movable windows, the date and time on chat lines, a ring around your cursor, voice mutes, setup and About. |
 
-A grayed-out setting needs another choice enabled, a different layout, or a suitable class ability. Its tooltip explains the requirement. The page's **Defaults** button restores that page's settings.
+A grayed-out setting needs another choice enabled, a different layout, or a suitable class ability. Its tooltip names the switch to turn on first. **Put this page back** restores that page's settings and asks once first. The choices for each spell stay as they are; `/hud reset class` clears those.
 
 ### Three starting arrangements
 
@@ -158,7 +154,7 @@ Presets change five choices together. They leave your other settings, including 
 
 ### How much wizard would you like?
 
-Under **HUDini > Advanced > Guide's flair**, choose the voice that accompanies the explanations:
+Under **Extras > About > Guide's flair**, choose the voice that accompanies the explanations:
 
 - **Light:** Essential instructions, briefly delivered.
 - **Modest:** A friendly guide with an occasional dry remark.
@@ -168,7 +164,7 @@ The features behave the same at every level. Only the commentary becomes more so
 
 ## When you want things back
 
-**For one setting or page:** change the option directly, or use that page's **Defaults** button.
+**For one setting or page:** change the option directly, or use **Put this page back** at the foot of the page.
 
 **For the choices covered by setup:** run `/hud setup` again and select the defaults you want. This changes those choices without resetting unrelated settings or moving the HUD back to its original position.
 
@@ -197,10 +193,10 @@ Use `/hud reset no` to cancel either pending reset. `/hud reset` alone explains 
 | `/hud feedsession` | Show recorded feed session totals. Add `reset` to begin a fresh session. |
 | `/hud xp reset` | Start a fresh experience-rate session. |
 | `/hud version` | Show the installed version and where to find credits. |
-| `/hud debug` | List diagnostic tools: `list`, `api`, `aura`, `modules`, `ids`, and `weapon`. |
+| `/hud debug` | List the diagnostic tools, for a bug report. |
 | `/hud reset` | Explain the settings and class reset choices. |
 
-HUDini also provides `/rl` as a shortcut for `/reload` when another addon has not already claimed it. Older setting commands, such as `/hud size`, direct you to the appropriate Options page.
+HUDini also provides `/rl` as a shortcut for `/reload` when another addon has not already claimed it. Every setting has its row in Options; there is no command for each one.
 
 ## Why HUDini exists
 

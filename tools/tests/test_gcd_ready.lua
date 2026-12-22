@@ -2,7 +2,7 @@
 -- The game says isOnGCD is to trust only inside SPELL_UPDATE_COOLDOWN
 -- (SpellSharedDocumentation.lua:30), so that event notes it, and the
 -- interrupt outline and the racial glow use the note outside it. The
--- outline on a target's cast looks again at each cooldown event: Bars.lua
+-- outline on a target's cast looks again at each cooldown event: Bars/
 -- asks only when the cast starts.
 
 local SHOCK = 8042
@@ -41,7 +41,7 @@ local function World()
 	env.IsPlayerSpell = function(id) return id == SHOCK end
 	env.C_Spell.GetSpellCooldown = function() return w.cd end
 	env.C_Spell.IsSpellUsable = function() return true, false end
-	-- The target casts, so its cast bar stays up when Bars.lua looks.
+	-- The target casts, so its cast bar stays up when Bars/ looks.
 	env.UnitCastingInfo = function(unit)
 		if unit == "target" then return "Shadow Bolt" end
 	end

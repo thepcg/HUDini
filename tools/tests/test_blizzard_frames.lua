@@ -1,4 +1,4 @@
--- Core.lua (TICK-0002): which Blizzard frames HUDini hides, and when it gives
+-- Blizzard/Frames.lua (TICK-0002): which Blizzard frames HUDini hides, and when it gives
 -- them back. Ported from the TICK-0002 scratch test, on the whole addon.
 
 local FRAMES = { "PlayerFrame", "TargetFrame", "PlayerCastingBarFrame", "MainStatusTrackingBarContainer" }
@@ -1082,7 +1082,7 @@ end)
 
 -- Blizzard makes the pet frame's parts (PetFrame.xml:11) and the totem
 -- buttons (TotemFrame.xml:56) under PlayerFrame after login, with their
--- mouse on. A pet aura made later waits for the next apply: Auras.lua has
+-- mouse on. A pet aura made later waits for the next apply: Auras/ has
 -- the one UNIT_AURA handler (TICK-0065). The pet frame is kept on screen
 -- (TICK-0104), so its parts keep their mouse; this is the case where it
 -- cannot be, and hides with the player frame.

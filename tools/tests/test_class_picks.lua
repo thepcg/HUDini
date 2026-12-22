@@ -173,11 +173,11 @@ local function Mage(o)
 end
 
 local function PurgeIconsShown(w)
-	local bar, n = w.ns.GetBar("targethealth"), 0
+	local bar, n = w.ns.Bars.plates.target, 0
 	for _, f in ipairs(w.frames) do
 		if f.edge and f.tex and f:IsShown() then
 			local point, to, rel = f:GetPoint(1)
-			if point == "RIGHT" and to == bar and rel == "RIGHT" then n = n + 1 end
+			if point == "BOTTOMRIGHT" and to == bar and rel == "TOPRIGHT" then n = n + 1 end
 		end
 	end
 	return n

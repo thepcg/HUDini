@@ -6,6 +6,70 @@ What changed in each version of HUDini, for players. The format follows
 features, and a new patch version fixes them. `/hud version` tells you
 which version you have.
 
+## [0.34.0] - 2026-12-22
+
+A new look, your pet and your party on the HUD, and options you
+can find. This version has new files. Close the game and start it again
+after you update: `/reload` is not enough.
+
+### Added
+
+- Your plate and your target's stand side by side above the icons, in one
+  frame each: name, level, health, power and cast in the same places.
+- Width of both frames: one slider for your frame and your target's, on the
+  Whole HUD, You and Target pages.
+- Your pet: its health, power and mood at the foot of your plate, and its
+  buttons in a row of small icons under the HUD. Left-click uses one,
+  right-click lets your pet use it by itself.
+- Your target's target, right of your target.
+- Your party, up to four, left of your plate: health and power, faded when
+  too far away, a red edge at low health. Click one to target it. Not in a
+  raid.
+- Each of these has its own switch, and Game frames can hide the game's
+  own pet frame, pet buttons and party frames while HUDini shows its own.
+- A window of its own for the options (`/hud`). It opens beside the HUD.
+  Click a part of the HUD and its options appear; every change shows at
+  once. A search box finds any option by its name.
+- Move your HUD, a button in the options: drag what you like, press Done.
+- Options that are gray say why: the tooltip names the switch to turn on
+  first.
+- A red edge around your plate while your health is low, in a fight too.
+- A colored outline around your power bar while a harmful effect you can
+  remove is on you, so a magic effect also stands out on a blue mana bar.
+
+### Changed
+
+- The options are sorted by what they change. A bar's texture and colors
+  are on the page of that bar. Each alert has one card with its switch,
+  its spell and its sound. What you set once is folded away under More.
+- Setup is shorter: four or five steps, beside the HUD you are setting up.
+  For a new player, the step about the game's own frames starts with the
+  frames HUDini replaces hidden; one click shows them again. The last page
+  has a button that shows a sample fight.
+- If you had hidden the game's player frame, its pet and party frames hide
+  too, now that HUDini draws those.
+- The experience line lies above the icons, as wide as their widest row.
+- Icons, bars, windows and buttons share one look.
+- New default sizes. A size you picked yourself stays; so does the place
+  of your HUD.
+- Defaults is now "Put this page back", at the foot of each page. It asks
+  once before it does it.
+- The text on the bars has a thin outline, so it reads better on yellow
+  and white bars. The timer bars have the same dark backing as the other
+  bars.
+- `/hud help` is shorter: `/hud debug` lists its own tools.
+
+### Removed
+
+- Fewest icons per row: the two plates now set how wide the HUD is.
+
+### Fixed
+
+- The time left on an enemy's cast reads well on its yellow bar.
+- The time on the small buff, debuff and totem icons fits its icon.
+- The enemy buffs you can remove no longer cover your target's name and
+  health number.
+
 ## [0.33.0] - 2026-12-22
 
 ### Added

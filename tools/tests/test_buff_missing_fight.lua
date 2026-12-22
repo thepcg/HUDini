@@ -51,7 +51,7 @@ local function World()
 	db.warnOwnBuff, db.showHealth, db.showBuffTime = true, true, true
 	ns.ClassDB().buffSpells = { ["Lightning Shield"] = 600 }
 	local hud = ns.HUDini
-	hud.spells = { { spellID = 324, slot = 1, auraNames = { "Lightning Shield" } } }
+	hud.spells = { { spellID = 324, slot = 1, row = 0, col = 0, auraNames = { "Lightning Shield" } } }
 	hud:GetIcon(1):Show()
 	hud.body:Show()
 	w.time = 100
@@ -66,7 +66,7 @@ local function Shield(w)
 end
 
 -- A fight starts as the game starts it: PLAYER_REGEN_DISABLED while your
--- auras still read and before the lockdown (Alerts.lua's fight-start
+-- auras still read and before the lockdown (Alerts/'s fight-start
 -- comment), the lockdown and the restriction just after it, then the
 -- restriction's event, then a frame later. Returns the icon's spell ID at
 -- each step.
@@ -263,7 +263,7 @@ local function ContainerWorld(noViewer)
 	db.warnOwnBuff, db.showHealth, db.showBuffTime = true, true, true
 	ns.ClassDB().buffSpells = { ["Lightning Shield"] = 600 }
 	local hud = ns.HUDini
-	hud.spells = { { spellID = 324, slot = 1, auraNames = { "Lightning Shield" } } }
+	hud.spells = { { spellID = 324, slot = 1, row = 0, col = 0, auraNames = { "Lightning Shield" } } }
 	local f = hud:GetIcon(1)
 	-- The icon's picture (Paint sets it; the fake texture keeps none).
 	w.picture = 136051
@@ -1175,10 +1175,10 @@ local function RealKeepUpWorld()
 end
 
 -- In a fight the keep-up icon sits right of nothing: its right edge on the
--- health bar's left edge (Alerts.lua, left icons). Lightning Shield is on in
+-- health bar's left edge (Alerts/, left icons). Lightning Shield is on in
 -- these tests, so no other icon takes that place.
 local function KeepUpShown(w, ns)
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	for _, f in ipairs(w.frames) do
 		if f:IsShown() then
 			local point, to, rel = f:GetPoint(1)
@@ -1226,7 +1226,7 @@ end)
 -- chain SlotLeft makes (each shown icon's right edge on the last one's
 -- left edge, the first on the bar).
 local function LeftShown(w, ns)
-	local after, n = ns.GetBar("health"), 0
+	local after, n = ns.LeftDock(), 0
 	repeat
 		local next
 		for _, f in ipairs(w.frames) do
@@ -1278,7 +1278,7 @@ H.test("the Combat buff is a buff you keep up too: it ends in a fight, your buff
 	H.eq(Which(ns), "ownBuff", "your buff's icon, not the Combat buff icon")
 	H.eq(LeftShown(w, ns), 1, "one icon, not two")
 	H.eq(Heard(w), 1, "one sound")
-	-- The other order: Alerts.lua looks first when it runs out (both look
+	-- The other order: Alerts/ looks first when it runs out (both look
 	-- on UNIT_AURA), while missingBuffID is still from before.
 	local w2, ns2 = PickedShieldWorld()
 	Shield(w2)

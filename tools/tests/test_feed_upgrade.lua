@@ -223,7 +223,7 @@ H.test("a class the game will not name: no hint", function()
 	H.eq(Hint(Loot(w, 102)), nil)
 end)
 
--- A game started before Bags.lua was in the .toc and then reloaded has no
+-- A game started before Extras/Bags.lua was in the .toc and then reloaded has no
 -- ns.Bags: the hint keeps its old rules (the red tooltip line) and throws
 -- nothing.
 H.test("no bag module loaded: the old hint rules, no error", function()

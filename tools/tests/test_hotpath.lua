@@ -153,15 +153,14 @@ H.test("the mouseover ticker starts at login when a fade is on", function()
 end)
 
 H.test("a slider drag runs Apply once, on the next frame", function()
-	local w, _, hud = HotWorld()
+	local w, ns, hud = HotWorld()
 	local applies = Count(hud, "Apply")
-	local changed = w.changed.HUDini_scale or w.changed.HUDini_barHeight
-	H.ok(changed ~= nil, "a slider setting has a change callback")
-	for _ = 1, 5 do changed() end
+	local size = ns.Form.GetSetting("HUDini_scale")
+	for i = 1, 5 do size:SetValue(1 + i / 20) end
 	H.eq(applies.n, 0, "no Apply during the drag")
 	w:runTimers()
 	H.eq(applies.n, 1, "one Apply after it")
-	changed()
+	size:SetValue(1)
 	w:runTimers()
 	H.eq(applies.n, 2, "the next change applies again")
 end)

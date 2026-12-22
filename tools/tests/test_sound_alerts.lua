@@ -1,4 +1,4 @@
--- The five sound alerts for every class (TICK-0235, SoundAlerts.lua):
+-- The five sound alerts for every class (TICK-0235, Alerts/SoundAlerts.lua):
 -- combat start and end, low health, low mana, an honorable kill. All off
 -- at the start; low health and low mana play once per drop below the
 -- line; a secret reading plays nothing and throws nothing. What the player

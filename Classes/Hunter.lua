@@ -1,7 +1,7 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Hunter
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 
 	Forever's Hunter is the Classic Era Hunter with a new talent tree, level
 	1 to 60 (TICK-0172). It uses Mana; its pet uses Focus. It has no Aspect
@@ -16,7 +16,7 @@ local ADDON, ns = ...
 --
 -- purge is Tranquilizing Shot, enrage only (TICK-0217): learned at level
 -- 60, it takes an Enrage, not a magic buff (Wowhead Forever, spell 19801).
--- Level 60 bosses and some mobs ask for it. Alone, Alerts.lua shows it for
+-- Level 60 bosses and some mobs ask for it. Alone, Alerts/ shows it for
 -- any buff the game lists as yours to remove, in a fight too (then with
 -- Tranquilizing Shot's icon). In a group it shows only for an aura it can
 -- read as an Enrage, so in a fight it stays quiet there.
@@ -26,7 +26,7 @@ local ADDON, ns = ...
 -- notInFight then shows the red icon of your last fight aspect instead
 -- (TICK-0196): Cheetah and Pack daze you when you are hit. The icon is the
 -- first one you know in this order: Monkey until level 10, then Hawk, the
--- one to put on. keepUp does not need Auras.lua to learn an aspect, so it
+-- one to put on. keepUp does not need Auras/ to learn an aspect, so it
 -- works if the client gives aspects a form ID (then they count as states
 -- and are never learned).
 -- No keepUpSoundOn: an aspect does not drop in a fight.

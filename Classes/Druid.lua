@@ -1,7 +1,7 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Druid
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 
 	Levels and IDs: talentsforever.com/data.json (Forever beta client
 	1.60.1.70755, 2026-11-18). Cap is 60.

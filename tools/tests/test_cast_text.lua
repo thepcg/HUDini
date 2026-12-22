@@ -145,9 +145,9 @@ H.test("the words sit on their own layer over the power bar, above the see-throu
 		local got = { fs:GetPoint(i) }
 		for k = 1, #want do H.eq(got[k], want[k], msg .. " " .. k) end
 	end
-	At(p.castName, 1, { "LEFT", p, "LEFT", 6, 0 }, "the name starts at the left")
+	At(p.castName, 1, { "LEFT", p, "LEFT", 4, 0 }, "the name starts at the left")
 	At(p.castName, 2, { "RIGHT", p.castTime, "LEFT", -5, 0 }, "the name stops 5 px left of the timer")
-	At(p.castTime, 1, { "RIGHT", p, "RIGHT", -6, 0 }, "the timer at the right")
+	At(p.castTime, 1, { "RIGHT", p, "RIGHT", -4, 0 }, "the timer at the right")
 	At(p.castWord, 1, { "CENTER", p, "CENTER", 0, 0 }, "the word at the middle")
 	H.eq(p.castName:GetNumPoints(), 2, "the name has two points")
 	Same({ Words(p) }, { false, false, false }, "no cast: no words")
@@ -464,7 +464,7 @@ H.test("a channel's cut-short stop on a hidden cast bar shows nothing", function
 	local w, ns, set, p = World()
 	w.channel = { name = "Arcane Missiles", left = 3 }
 	w:fire("UNIT_SPELLCAST_CHANNEL_START", "player", nil, 5143)
-	-- TestMode.lua hides a sample's holder itself, cast or not.
+	-- Pages/TestMode.lua hides a sample's holder itself, cast or not.
 	set.holder:Hide()
 	w.channel = nil
 	w:fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", nil, 5143, "Creature-0-1")
@@ -475,7 +475,7 @@ end)
 H.test("a cast bar hidden by test mode's end gets no flash", function()
 	local w, ns, set, p = World()
 	local c = Cast(w)
-	-- TestMode.lua hides a sample's holder itself, cast or not.
+	-- Pages/TestMode.lua hides a sample's holder itself, cast or not.
 	set.holder:Hide()
 	w.cast = nil
 	w:fire("UNIT_SPELLCAST_INTERRUPTED", "player", c.id, 133)

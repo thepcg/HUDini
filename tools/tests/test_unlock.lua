@@ -32,7 +32,8 @@ local function BarsTop(w, hud)
 	local top
 	for _, f in ipairs(w.frames) do
 		local p = f.__h.points[1]
-		if p and p[1] == "BOTTOMLEFT" and p[2] == hud and p[3] == "TOPLEFT" then
+		if p and p[1] == "BOTTOMLEFT" and p[2] == hud and p[3] == "TOPLEFT"
+			and (f:GetName() or ""):find("^HUDiniBar_") then
 			local edge = p[5] + f.__h.height
 			if not top or edge > top then top = edge end
 		end
@@ -71,31 +72,29 @@ end)
 H.test("a full grid growing down and right: the box covers every icon and bar", function()
 	local w, hud = Unlocked()
 	local db = w.env.HUDiniDB
-	db.growDown, db.growRight, db.minIcons = true, true, 1
+	db.growDown, db.growRight = true, true
 	Grid(hud, 2, 3)
 	local s, g = db.iconSize, db.spacing
 	local left, right, top, bottom = Box(hud)
 	H.eq(left, 0, "left")
-	H.eq(right, 3 * s + 2 * g, "right")
-	H.eq(bottom, -(2 * s + g), "bottom")
+	H.eq(right, hud:GetWidth(), "right")
+	H.ok(bottom <= -(2 * s + g), "bottom: under the icons")
 	H.ok(BarsTop(w, hud), "some bars are on")
-	H.eq(top, BarsTop(w, hud), "top is the top bar's edge")
+	H.ok(top >= BarsTop(w, hud), "top is over the top bar")
 end)
 
 H.test("a full grid growing up and left: the box follows the icons", function()
 	local w, hud = Unlocked()
 	local db = w.env.HUDiniDB
-	db.growDown, db.growRight, db.minIcons = false, false, 1
+	db.growDown, db.growRight = false, false
 	db.showHealth, db.showPower, db.showTargetHealth, db.showTargetCast = false, false, false, false
 	w.ns.ShowXP = function() return false end
 	Grid(hud, 3, 3)
 	local s, g = db.iconSize, db.spacing
 	local left, right, top, bottom = Box(hud)
-	H.eq(left, -2 * (s + g), "left: two columns out to the left")
-	-- The bars line up over the grid (TICK-0054), so nothing reaches right
-	-- past the first column.
-	H.eq(right, s, "right: the first column's right edge")
-	H.eq(top, 2 * (s + g), "top: two rows up")
+	H.eq(left, 0, "left")
+	H.eq(right, hud:GetWidth(), "right")
+	H.ok(top >= 2 * (s + g), "top: two rows up")
 	H.eq(bottom, -s, "bottom")
 end)
 
@@ -104,5 +103,5 @@ H.test("an empty grid still has a box over the bars", function()
 	Grid(hud, 0, 0)
 	local left, right, top, bottom = Box(hud)
 	H.ok(right > left and top > bottom, "the box has a size")
-	H.eq(top, BarsTop(w, hud), "it reaches the top bar")
+	H.ok(top >= BarsTop(w, hud), "it reaches the top bar")
 end)

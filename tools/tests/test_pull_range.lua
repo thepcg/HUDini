@@ -1,4 +1,4 @@
--- The pull spell's range sounds (TICK-0264, D-055). On the Your class page
+-- The pull spell's range sounds (TICK-0264, D-055). On the Alerts page
 -- you pick a pull spell (a known spell you cast on an enemy from range);
 -- out of a fight, with a living attackable target, one sound plays as the
 -- target comes into its range and another as it goes out. What the player
@@ -696,131 +696,70 @@ H.test("test mode: no sound while the samples are up", function()
 end)
 
 --------------------------------------------------------------------------------
--- The Your class rows
+-- The options rows
 --------------------------------------------------------------------------------
 
--- The panel built as the game would, with the rows of each page kept: a
--- row's variable, a dropdown's choices, a grayed row's predicate and the
--- settings that re-gray it; a sound row's picker bind. As test_options.lua.
+-- The rows of the Alerts page, and a page's setting by its name.
 local function PanelWorld()
-	local pages, vars = {}, {}
-	local w, ns = World(function(w)
-		local S = w.env.Settings
-		local function Page(name)
-			pages[name] = {}
-			return { page = name }, { AddInitializer = function(_, init) table.insert(pages[name], rawget(init, "data")) end,
-				GetInitializers = function() return pages[name] end }
-		end
-		local function Grays(init, r)
-			r.regray = {}
-			rawset(init, "AddModifyPredicate", function(_, fn) r.when = fn end)
-			rawset(init, "AddEvaluateStateCVar", function(_, v) r.regray[#r.regray + 1] = v end)
-		end
-		local function Row(category, setting, getOptions, tooltip)
-			if type(getOptions) == "string" then tooltip = getOptions end
-			local r = { row = true, variable = rawget(setting, "variable"), tooltip = tooltip,
-				choices = type(getOptions) == "function" and getOptions or nil }
-			table.insert(pages[category.page], r)
-			local init = H.Fake()
-			rawset(init, "data", r)
-			Grays(init, r)
-			return init
-		end
-		S.CreateControlTextContainer = function()
-			local list = {}
-			return { Add = function(_, value, label) list[#list + 1] = { value, label } end,
-				GetData = function() return list end }
-		end
-		S.RegisterVerticalLayoutCategory = function(name) return Page(name) end
-		S.RegisterVerticalLayoutSubcategory = function(_, name) return Page(name) end
-		local function Setting(variable)
-			local setting = H.Fake()
-			rawset(setting, "variable", variable)
-			rawset(setting, "NotifyUpdate", function() end)
-			return setting
-		end
-		S.RegisterAddOnSetting = function(_, variable) vars[variable] = {}; return Setting(variable) end
-		S.RegisterProxySetting = function(_, variable, _, label, default, get, set)
-			vars[variable] = { default = default, get = get, set = set, label = label }
-			return Setting(variable)
-		end
-		S.SetOnValueChangedCallback = function() end
-		S.CreateCheckbox, S.CreateSlider, S.CreateDropdown = Row, Row, Row
-		S.CreateSliderOptions = function() return H.Fake() end
-		S.CreateElementInitializer = function(_, data)
-			local init = H.Fake()
-			if data.sound then data.row = true end
-			rawset(init, "data", data)
-			Grays(init, data)
-			rawset(init, "AddSearchTags", function() end)
-			return init
-		end
-		w.env.CreateSettingsListSectionHeaderInitializer = function(text, tooltip)
-			return { data = { header = text, tooltip = tooltip } }
-		end
-		w.env.CreateSettingsButtonInitializer = function(_, buttonText, click, tooltip)
-			local init = H.Fake()
-			rawset(init, "data", { row = true, button = buttonText, click = click, tooltip = tooltip })
-			return init
-		end
-	end)
-	return w, ns, pages["Your class"], vars
+	local w, ns = World()
+	return w, ns, ns.Form.FindPage("page.alerts").rows, ns.Form.GetSetting
 end
 
-H.test("Your class: Pull spell, a list of the pull spells after None, and two sound rows gray while None", function()
-	local w, ns, rows, vars = PanelWorld()
+H.test("Alerts: Pull spell, a list of the pull spells after None, and two sound rows gray while None", function()
+	local w, ns, rows, Setting = PanelWorld()
 	local T = ns.TEXT[0]
 	local at
 	for i, r in ipairs(rows) do
-		if r.header == T["opt.head.pull"] then at = i end
+		if r.kind == "header" and r.data.name == T["opt.head.pull"] then at = i end
 	end
 	H.ok(at, "a Pull spell range header")
 	local pick, pullIn, pullOut = rows[at + 1], rows[at + 2], rows[at + 3]
-	H.eq(pick.variable, "HUDini_class_pullSpell", "the pick first")
-	H.eq(vars.HUDini_class_pullSpell.label, T["opt.class.pullSpell"])
-	H.eq(pick.tooltip, T["opt.class.pullSpell.tip"])
+	local pull = Setting("HUDini_class_pullSpell")
+	local soundIn = Setting("HUDini_class_soundPullIn")
+	H.eq(pick.data.setting.variable, "HUDini_class_pullSpell", "the pick first")
+	H.eq(pull.label, T["opt.class.pullSpell"])
+	H.eq(pick.data.tooltip, T["opt.class.pullSpell.tip"])
 	local function List()
 		local list = {}
-		for _, c in ipairs(pick.choices()) do list[#list + 1] = tostring(c[1]) .. "=" .. c[2] end
+		for _, c in ipairs(pick.data.choices()) do list[#list + 1] = tostring(c[1]) .. "=" .. c[2] end
 		return table.concat(list, ",")
 	end
 	H.eq(List(), "=None,Dead Zone Shot=Dead Zone Shot,Fire Blast=Fire Blast,Fireball=Fireball,Frostbolt=Frostbolt", "None, then the pull spells by name")
-	H.eq(vars.HUDini_class_pullSpell.default, "", "Defaults gives None")
-	H.eq(vars.HUDini_class_pullSpell.get(), "", "None at the start")
+	H.eq(pull.default, "", "Defaults gives None")
+	H.eq(pull:GetValue(), "", "None at the start")
 
-	H.eq(pullIn.name, T["opt.class.sound.pullIn"], "the in range sound row")
-	H.eq(pullOut.name, T["opt.class.sound.pullOut"], "the out of range sound row")
+	H.eq(pullIn.data.name, T["opt.class.sound.pullIn"], "the in range sound row")
+	H.eq(pullOut.data.name, T["opt.class.sound.pullOut"], "the out of range sound row")
 	for _, r in ipairs({ pullIn, pullOut }) do
-		H.eq(table.concat(r.regray, ","), "HUDini_class_pullSpell", r.name .. ": the pick re-grays it")
-		H.eq(r.when(), false, r.name .. ": gray while None")
-		H.eq(r.sound.enabled(), false, r.name .. ": the picker too")
-		H.eq(r.sound.get(), false, r.name .. ": Off at the start")
+		H.eq(r:IsLive(), false, r.data.name .. ": gray while None")
+		H.eq(r.data.sound.enabled(), false, r.data.name .. ": the picker too")
+		H.eq(r.data.sound.get(), false, r.data.name .. ": Off at the start")
 	end
-	H.eq(vars.HUDini_class_soundPullIn.default, "off", "Defaults gives Off")
-	H.eq(pullIn.sound.default, "voiceInRange", "the in range sound turns on as voiceInRange")
-	H.eq(pullOut.sound.default, "voiceOutOfRange", "the out of range sound as voiceOutOfRange")
+	H.eq(soundIn.default, "off", "Defaults gives Off")
+	H.eq(pullIn.data.sound.default, "voiceInRange", "the in range sound turns on as voiceInRange")
+	H.eq(pullOut.data.sound.default, "voiceOutOfRange", "the out of range sound as voiceOutOfRange")
 
-	vars.HUDini_class_pullSpell.set("Frostbolt")
+	pull:SetValue("Frostbolt")
 	H.eq(w.env.HUDiniDB.classes.MAGE.pullSpell, "Frostbolt", "the pick is saved")
-	H.eq(vars.HUDini_class_pullSpell.get(), "Frostbolt")
+	H.eq(pull:GetValue(), "Frostbolt")
 	for _, r in ipairs({ pullIn, pullOut }) do
-		H.eq(r.when(), true, r.name .. ": active with a pick")
-		H.eq(r.sound.enabled(), true, r.name .. ": the picker too")
+		H.eq(r:IsLive(), true, r.data.name .. ": active with a pick")
+		H.eq(r.data.sound.enabled(), true, r.data.name .. ": the picker too")
 	end
-	pullIn.sound.set(ns.NewSoundChoice("mapPing", 50))
+	pullIn.data.sound.set(ns.NewSoundChoice("mapPing", 50))
 	H.eq(w.env.HUDiniDB.classes.MAGE.soundPullIn.key, "mapPing", "a sound is saved for the Mage")
-	H.eq(vars.HUDini_class_soundPullIn.get(), "mapPing", "the proxy reads it")
+	H.eq(soundIn:GetValue(), "mapPing", "the proxy reads it")
 
 	-- A pick you know that the list leaves out (it is passive now) still
 	-- shows by name, so the menu has an entry for it.
-	vars.HUDini_class_pullSpell.set("Ice Shards")
-	H.eq(vars.HUDini_class_pullSpell.get(), "Ice Shards")
+	pull:SetValue("Ice Shards")
+	H.eq(pull:GetValue(), "Ice Shards")
 	H.eq(List(), "=None,Dead Zone Shot=Dead Zone Shot,Fire Blast=Fire Blast,Fireball=Fireball,Frostbolt=Frostbolt,Ice Shards=Ice Shards",
 		"the pick at the end")
-	vars.HUDini_class_pullSpell.set("Frostbolt")
+	pull:SetValue("Frostbolt")
 	w.known[116] = nil
-	H.eq(pullIn.when(), false, "a spell you no longer know: gray")
-	H.eq(vars.HUDini_class_pullSpell.get(), "", "and the pick shows None")
+	H.eq(pullIn:IsLive(), false, "a spell you no longer know: gray")
+	H.eq(pull:GetValue(), "", "and the pick shows None")
 end)
 
 H.test("each pull tooltip's first sentence is the same at every level", function()

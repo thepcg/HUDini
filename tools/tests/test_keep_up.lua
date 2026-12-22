@@ -1,9 +1,9 @@
--- The keep-up icon (Alerts.lua, alert 2) in a fight (TICK-0130). The icon
+-- The keep-up icon (Alerts/BuffIcons.lua) in a fight (TICK-0130). The icon
 -- shows only in a fight, and a fight hides your auras from addons: a hidden
 -- aura is not found by name, with no error (RequiresNonSecretAura,
 -- SecretPredicatesDocumentation.lua:28-30, wow-ui-source forever 9dc84f0).
 -- So "not found" must not read as "no seal": the keep-up list goes by what
--- HUDini last saw, as your buffs do (Auras.lua, TICK-0125).
+-- HUDini last saw, as your buffs do (Auras/, TICK-0125).
 
 -- Test class profiles, not the live class files (classes_fixture.lua).
 local Classes = assert(loadstring(H.readFile("tools/tests/classes_fixture.lua")))()

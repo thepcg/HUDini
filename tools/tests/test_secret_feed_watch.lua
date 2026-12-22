@@ -1,4 +1,4 @@
--- FeedWatch.lua when the game hides an answer (TICK-0112). Each test first
+-- Feed/Watch.lua when the game hides an answer (TICK-0112). Each test first
 -- runs the value that WOULD change the feed, plain, and checks that it does.
 -- Then it flags that same value secret and checks that the feed does what it
 -- does for no answer, and throws nothing. So a missing Plain() or IsSecret()

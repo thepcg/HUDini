@@ -1,4 +1,4 @@
--- Auras.lua when the game hides an answer (TICK-0112). Each test first runs
+-- Auras/ when the game hides an answer (TICK-0112). Each test first runs
 -- the value that WOULD change what HUDini does, plain, and checks that it
 -- does. Then it flags that same value secret and checks that HUDini does
 -- what it does for no answer, and throws nothing. So a missing Plain() or

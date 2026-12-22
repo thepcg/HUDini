@@ -1,4 +1,4 @@
--- Core.lua: /hud version, /hud debug and /hud reset (TICK-0005, TICK-0006,
+-- HUD/Commands.lua: /hud version, /hud debug and /hud reset (TICK-0005, TICK-0006,
 -- TICK-0047). Ported from those tickets' scratch tests.
 
 -- The copy of D-029 (TICK-0134): the tests read each line from the locale,
@@ -148,7 +148,7 @@ H.test("/hud help lists the HUD, your lists and help", function()
 	w:slash("/hud help")
 	H.ok(H.printed(w, L(w, "help.section.hud") .. ":|r options, setup, why, lock, unlock, test"), "HUD and setup")
 	H.ok(H.printed(w, L(w, "help.section.lists") .. ":|r buffs [forget Name|clear], auramap [Spell = Buff], feedignore [item|clear], feedsession [reset], xp reset"), "Lists and session totals")
-	H.ok(H.printed(w, L(w, "help.section.help") .. ":|r help [command], version, debug list|api|aura|modules|ids|weapon|cooldown|feed, reset settings|class|yes|no"), "Help and troubleshooting")
+	H.ok(H.printed(w, L(w, "help.section.help") .. ":|r help [command], version, debug [tool], reset settings|class|yes|no"), "Help and troubleshooting")
 end)
 
 H.test("a word with no command changes nothing", function()
@@ -189,15 +189,14 @@ end)
 H.test("/hud alone opens the options and says nothing; in a fight it says why, then the way to the commands", function()
 	local w = Logged()
 	local ns = w.ns
-	local opened = 0
-	w.env.Settings.OpenToCategory = function() opened = opened + 1 end
-	ns.category = { GetID = function() return 7 end }
 	w:slash("/hud")
-	H.eq(opened, 1, "opened")
-	H.eq(#w.printed, 0, "no line when the options open")
+	H.ok(ns.OptionsShown(), "opened")
+	w:slash("/hud")
+	H.ok(not ns.OptionsShown(), "the same command closes them")
+	H.eq(table.concat(w.printed, "/"), "", "no line when the options open")
 	w.env.InCombatLockdown = function() return true end
 	w:slash("/hud")
-	H.eq(opened, 1, "not in a fight")
+	H.ok(not ns.OptionsShown(), "not in a fight")
 	H.ok(H.printed(w, "Options cannot open during combat. Try /hud afterward."), "fight line")
 	H.ok(H.printed(w, "Use /hud help for commands."), "the way to the commands")
 end)

@@ -29,7 +29,7 @@ local function World(class, n, edit)
 	-- The harness keeps no texture file or colour: keep the last ones here.
 	local icon = ns.leftIcons.ammo
 	icon.tex.SetTexture = function(self, file) self.file = file end
-	icon.edge.SetColorTexture = function(self, r) self.r = r end
+	icon.edge.SetVertexColor = function(self, r) self.r = r end
 	ns.UpdateAlerts()
 	return w, ns
 end
@@ -223,7 +223,7 @@ H.test("/hud debug aura: an empty slot says empty, a secret one cannot tell", fu
 	H.ok(Report():find("item cannot tell,", 1, true), "an error")
 end)
 
--- TICK-0236: the wake (Core.lua's ShouldShow), and Low ammo only for Hunters.
+-- TICK-0236: the wake (HUD/Visibility.lua's ShouldShow), and Low ammo only for Hunters.
 local function Idle(w)
 	local db = w.env.HUDiniDB
 	db.hideWhenIdle, db.locked, db.showWhenPower = true, true, false

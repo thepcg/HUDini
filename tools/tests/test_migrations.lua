@@ -1,4 +1,4 @@
--- Core.lua ns.Migrate (TICK-0011): the schema number and the numbered steps
+-- Core/Settings.lua ns.Migrate (TICK-0011): the schema number and the numbered steps
 -- that change a saved table to today's shape, once. Saved tables start at
 -- ns.FIRST_SCHEMA; the steps (ns.migrations) come after it.
 
@@ -24,7 +24,7 @@ H.test("a saved table at the first number keeps every setting", function()
 	local w = H.world()
 	w:loadAddon()
 	local saved = { schema = w.ns.FIRST_SCHEMA, welcomeSeen = true, barHeight = 12,
-		healthHeight = 30, showPower = false, warnDispel = false, hideBlizzardTarget = true,
+		healthHeight = 26, showPower = false, warnDispel = false, hideBlizzardTarget = true,
 		barNumbers = "percent", flair = 2, classes = { MAGE = { point = "BOTTOM", x = 4, y = 77 } } }
 	local _, db = Login(H.copy(saved))
 	for k, v in pairs(saved) do
@@ -139,7 +139,7 @@ end)
 H.test("step 2: the combat buff reminder off starts the shield row off", function()
 	local _, db = Login({ schema = 4, warnKeepUp = false })
 	H.eq(db.warnShield, false, "off, as the shield icon was")
-	H.eq(db.schema, 5, "schema number")
+	H.eq(db.schema, 6, "schema number")
 	local _, on = Login({ schema = 4, warnKeepUp = true })
 	H.eq(on.warnShield, true, "the combat buff reminder on (DK's): the default, on")
 	local _, unsaved = Login({ schema = 4 })
@@ -150,4 +150,34 @@ H.test("step 2: the combat buff reminder off starts the shield row off", functio
 	H.eq(done.warnShield, true, "past step 2: not run again")
 	local _, new = Login(nil)
 	H.eq(new.warnShield, true, "a new install: on")
+end)
+
+-- Step 3, schema 5 to 6: the two plates.
+H.test("step 3: an old size nobody picked takes the new look, a picked one stays", function()
+	local _, db = Login({ schema = 5, spacing = 4, healthHeight = 30, xpHeight = 16, castAlpha = 0.55,
+		barTexture = "blizzard", colors = { playercast = { 1, 1, 1 } }, minIcons = 8 })
+	H.eq(db.spacing, 5, "spacing")
+	H.eq(db.healthHeight, 18, "health height")
+	H.eq(db.xpHeight, 3, "the experience line")
+	H.eq(db.barTexture, "hudini", "texture")
+	H.ok(db.colors.playercast[1] < 1, "a cast bar white words show on")
+	H.eq(db.minIcons, nil, "gone")
+	local _, kept = Login({ schema = 5, spacing = 9, healthHeight = 24, barTexture = "smooth",
+		colors = { playercast = { 0.2, 0.3, 0.4 } } })
+	H.eq(kept.spacing, 9, "a picked spacing")
+	H.eq(kept.healthHeight, 24, "a picked height")
+	H.eq(kept.barTexture, "smooth", "a picked texture")
+	H.eq(kept.colors.playercast[1], 0.2, "a picked color")
+end)
+
+H.test("step 3: whoever hid the game's player frame hides its pet and party frames too", function()
+	local _, db = Login({ schema = 5, hideBlizzardPlayer = true })
+	H.eq(db.hideBlizzardPet, true, "the pet frame")
+	H.eq(db.hideBlizzardPetBar, true, "the pet buttons")
+	H.eq(db.hideBlizzardParty, true, "the party frames: HUDini draws those too now")
+	local _, off = Login({ schema = 5 })
+	H.eq(off.hideBlizzardPet, false, "nothing hidden: nothing more hidden")
+	H.eq(off.hideBlizzardParty, false)
+	local _, own = Login({ schema = 5, hideBlizzardPlayer = true, hideBlizzardParty = false })
+	H.eq(own.hideBlizzardParty, false, "a saved choice stays")
 end)

@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: HUDini
-## Notes: A heads-up display for every character: your action bars in keybind order, with your bars and your target's right above them. It hides when nothing needs you.
+## Notes: A heads-up display for every character: your action bars in keybind order, with your health, your pet and your target right above them. It hides when nothing needs you.
 ## Author: Edag
-## Version: 0.33.0
+## Version: 0.34.0
 ## SavedVariables: HUDiniDB
 ## IconTexture: Interface\AddOns\HUDini\Media\icon
 ## AddonCompartmentFunc: HUDini_OnAddonCompartmentClick
@@ -12,11 +12,29 @@
 ## X-Curse-Project-ID: 1785956
 ## X-Wago-ID: rN4ryvKD
 
-Util.lua
+# Core and texts
+Core\Util.lua
+Core\Hooks.lua
 Locales\enUS.lua
-Core.lua
-Modules.lua
-Classes.lua
+Core\Settings.lua
+Core\Modules.lua
+Core\Commands.lua
+
+# What your class can do
+Spells\Names.lua
+Spells\Known.lua
+Spells\Racials.lua
+Spells\BuffPairs.lua
+Spells\Picks.lua
+Spells\SpellBook.lua
+Spells\Cooldowns.lua
+Spells\MissingItems.lua
+Spells\CooldownBars.lua
+Spells\Debuffs.lua
+Spells\BuffTimers.lua
+Spells\ClassSettings.lua
+
+# The classes
 Classes\Hunter.lua
 Classes\Rogue.lua
 Classes\Warrior.lua
@@ -26,31 +44,130 @@ Classes\Paladin.lua
 Classes\Priest.lua
 Classes\Shaman.lua
 Classes\Warlock.lua
-BarLooks.lua
-Sounds.lua
-Bars.lua
-XP.lua
-Alerts.lua
-Auras.lua
-Totems.lua
-TimerBars.lua
-DebuffWatch.lua
-Bags.lua
-TargetDebuffs.lua
-Clicks.lua
-Feed.lua
-FeedLoot.lua
-FeedGains.lua
-FeedWatch.lua
-Styles.lua
-TestMode.lua
-Mover.lua
-ErrorVoice.lua
-CursorRing.lua
-SoundAlerts.lua
-About.lua
-Setup.lua
-MinimapButton.lua
-BarLookButton.lua
-Options.lua
-OptionsGrid.xml
+
+# Fonts, colors, textures, sounds
+Look\Theme.lua
+Look\Media.lua
+Look\Skin.lua
+Look\Colors.lua
+Look\BarLooks.lua
+Sound\Sounds.lua
+Sound\ClassSounds.lua
+Sound\BuffSoundChoice.lua
+
+# The icons, and the game's own frames
+HUD\Keys.lua
+HUD\Frame.lua
+HUD\Scan.lua
+HUD\Icons.lua
+HUD\IconState.lua
+HUD\Visibility.lua
+HUD\Refresh.lua
+Blizzard\Frames.lua
+Blizzard\Mouseover.lua
+HUD\Events.lua
+HUD\Commands.lua
+
+# The bars
+Bars\Bar.lua
+Bars\ResourceArt.lua
+Bars\Numbers.lua
+Bars\Casts.lua
+Bars\Resource.lua
+Bars\FormMana.lua
+Bars\ResourceBar.lua
+Bars\Layout.lua
+Bars\DamageTrail.lua
+Bars\HealPrediction.lua
+Bars\Update.lua
+Bars\Target.lua
+Bars\Events.lua
+Bars\XP.lua
+Bars\UnitPlates.lua
+Bars\PetButtons.lua
+Bars\Clicks.lua
+
+# Your buffs and debuffs
+Auras\Read.lua
+Auras\IconTime.lua
+Auras\Tracked.lua
+Auras\BuffState.lua
+Auras\BuffWatchPlan.lua
+Auras\BuffWatch.lua
+Auras\Missing.lua
+Auras\IconUnder.lua
+Auras\Casts.lua
+Auras\WeaponBuffs.lua
+Auras\Lists.lua
+Auras\Events.lua
+Auras\AuraRows.lua
+
+# Alerts
+Alerts\Kit.lua
+Alerts\GlobalCooldown.lua
+Alerts\Interrupt.lua
+Alerts\LeftIcons.lua
+Alerts\BuffSound.lua
+Alerts\BuffIcons.lua
+Alerts\WeaponBuffSound.lua
+Alerts\Dispel.lua
+Alerts\Racial.lua
+Alerts\Purge.lua
+Alerts\TargetBuff.lua
+Alerts\Pet.lua
+Alerts\MissingItem.lua
+Alerts\Ammo.lua
+Alerts\Bait.lua
+Alerts\PullRange.lua
+Alerts\CooldownReady.lua
+Alerts\Execute.lua
+Alerts\SoundAlerts.lua
+Alerts\Alerts.lua
+
+# Timers
+Timers\Totems.lua
+Timers\TimerBars.lua
+Timers\DebuffWatch.lua
+
+# The feed
+Feed\Feed.lua
+Feed\Loot.lua
+Feed\Gains.lua
+Feed\Watch.lua
+
+# Extras
+Extras\Bags.lua
+Extras\Windows.lua
+Extras\VoiceMutes.lua
+Extras\CursorRing.lua
+
+# Windows and test mode
+Pages\Styles.lua
+Pages\TestMode.lua
+Pages\About.lua
+Pages\Setup.lua
+Pages\MinimapButton.lua
+
+# The options
+Options\Form.lua
+Options\Widgets.lua
+Options\BarLookButton.lua
+Options\SoundPicker.lua
+Options\Kit.lua
+Options\ClassRows.lua
+Options\Colors.lua
+Options\Parts.lua
+Options\Alerts.lua
+Options\Spells.lua
+Options\Feed.lua
+Options\GameFrames.lua
+Options\Extras.lua
+Options\Register.lua
+Options\Window.lua
+Options\Stage.lua
+
+# Tools for a bug report
+Debug\GridReport.lua
+Debug\BarsReport.lua
+Debug\CooldownProbe.lua
+Debug\SpellIDs.lua

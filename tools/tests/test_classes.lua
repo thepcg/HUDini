@@ -1,5 +1,5 @@
 -- Class files (TICK-0023): each one in the .toc registers its own class, with
--- only keys that Classes.lua knows, in the shape Classes.lua describes.
+-- only keys that Spells/Names.lua knows, in the shape Spells/Names.lua describes.
 
 -- The class files the .toc lists, as { file, token }: Classes/Mage.lua, MAGE.
 local function ClassFiles()
@@ -11,14 +11,14 @@ local function ClassFiles()
 	return out
 end
 
--- The keys in the profile example at the top of Classes.lua. The header is
+-- The keys in the profile example at the top of Spells/Names.lua. The header is
 -- the list a class file is checked against, so a new key goes there first.
 local function KnownKeys()
-	local fh = assert(io.open(H_ROOT .. "/Classes.lua", "rb"))
+	local fh = assert(io.open(H_ROOT .. "/Spells/Names.lua", "rb"))
 	local src = fh:read("*a")
 	fh:close()
 	local example = assert(src:match('ns%.RegisterClass%("MAGE", {(.-)\n%s*}%)'),
-		"no profile example in the Classes.lua header")
+		"no profile example in the Spells/Names.lua header")
 	local keys = {}
 	for line in example:gmatch("[^\n]+") do
 		local key = line:match("^%s*(%a+)%s*=")
@@ -30,7 +30,7 @@ end
 -- Every profile a class file registers, by the file that registered it.
 local function Registered()
 	local w = H.world()
-	local ns = w:load("Util.lua", "Classes.lua")
+	local ns = w:load("Core/Util.lua", "Spells/Names.lua", "Spells/Picks.lua")
 	local byFile, current = {}, nil
 	ns.RegisterClass = function(token, profile)
 		byFile[current] = byFile[current] or {}
@@ -53,7 +53,7 @@ end
 
 local DISPEL_TYPES = { Magic = true, Curse = true, Poison = true, Disease = true }
 
--- The shape of each key, from the Classes.lua header. Returns an error or nil.
+-- The shape of each key, from the Spells/Names.lua header. Returns an error or nil.
 local SHAPE = {
 	interrupt = function(v)
 		if type(v) == "string" then return nil end
@@ -115,15 +115,15 @@ local SHAPE = {
 	readyAlertOn = function(v)
 		if not IsList(v) then return "not a list of spell names" end
 	end,
-	-- TICK-0218: your debuffs on the target (DebuffWatch.lua).
+	-- TICK-0218: your debuffs on the target (Timers/DebuffWatch.lua).
 	debuffs = function(v)
 		if not IsList(v) then return "not a list of spell names" end
 	end,
-	-- TICK-0280: spells usable only on a low-health target (Alerts.lua).
+	-- TICK-0280: spells usable only on a low-health target (Alerts/).
 	execute = function(v)
 		if not IsList(v) then return "not a list of spell names" end
 	end,
-	-- TICK-0282: names never offered as the pull spell (Alerts.lua).
+	-- TICK-0282: names never offered as the pull spell (Alerts/).
 	notPull = function(v)
 		if not IsList(v) then return "not a list of spell names" end
 	end,
@@ -252,7 +252,7 @@ local SHAPE = {
 	end,
 }
 
-H.test("the Classes.lua header names every key the check knows", function()
+H.test("the Spells/Names.lua header names every key the check knows", function()
 	local keys = KnownKeys()
 	for key in pairs(keys) do H.ok(SHAPE[key], "no shape check for header key " .. key) end
 	for key in pairs(SHAPE) do H.ok(keys[key], "shape check for " .. key .. " is not in the header") end
@@ -291,7 +291,7 @@ H.test("resource: prefer and filter (TICK-0238)", function()
 	H.ok(SHAPE.resource({ aura = "A", max = 4, filter = "harmful" }), "an unknown filter")
 end)
 
-H.test("every key in a class profile is one Classes.lua knows, in its shape", function()
+H.test("every key in a class profile is one Spells/Names.lua knows, in its shape", function()
 	local keys = KnownKeys()
 	for file, regs in pairs(Registered()) do
 		for key, value in pairs(regs[1].profile) do

@@ -81,9 +81,9 @@ end)
 H.test("a duel on the target and an equipment change re-run the alerts", function()
 	local w, ns = World()
 	for _, event in ipairs({ "UNIT_FACTION", "DUEL_FINISHED", "PLAYER_EQUIPMENT_CHANGED" }) do
-		-- UNIT_FACTION: the alerts, and Bars.lua for the PvP marks (TICK-0097).
-		-- PLAYER_EQUIPMENT_CHANGED: the alerts, and Auras.lua for the weapon
-		-- buff icon (TICK-0198), and Bags.lua for the bag marks, whose sell
+		-- UNIT_FACTION: the alerts, and Bars/ for the PvP marks (TICK-0097).
+		-- PLAYER_EQUIPMENT_CHANGED: the alerts, and Auras/ for the weapon
+		-- buff icon (TICK-0198), and Extras/Bags.lua for the bag marks, whose sell
 		-- marks are on by default.
 		local want = ({ UNIT_FACTION = 2, DUEL_FINISHED = 1, PLAYER_EQUIPMENT_CHANGED = 3 })[event]
 		H.eq(Listeners(w, event), want, event .. " listened to")
@@ -183,10 +183,10 @@ end
 
 -- The target buff icon: the alert icon left of the target bar (D-027).
 local function TargetBuffIcon(w)
-	local bar = w.ns.GetBar("targethealth")
+	local bar = w.ns.RightDock()
 	for _, f in ipairs(w.frames) do
 		local point, to, rel = f:GetPoint(1)
-		if f:GetParent() == bar and f.tex and point == "RIGHT" and to == bar and rel == "LEFT" then
+		if f:GetParent() == bar and f.tex and point == "LEFT" and to == bar and rel == "RIGHT" then
 			return f
 		end
 	end

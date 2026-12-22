@@ -54,7 +54,7 @@ This is the core of `Classes/Mage.lua`. The real file also fills `auraMap` with 
 --[[--------------------------------------------------------------------------
 	HUDini - Mage
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 ----------------------------------------------------------------------------]]
 
 local ADDON, ns = ...
@@ -79,7 +79,7 @@ Leave out a field when the class has no spell for it. HUDini then builds no opti
 | `interrupt` | The spell that stops an enemy cast. The interrupt alert outlines a cast it can stop | `"Spell"` |
 | `dispel` | One spell for each debuff type you can remove from yourself: `Curse`, `Poison`, `Disease`, `Magic` | `{ Curse = "Spell", Poison = "Spell" }` |
 | `purge` | The spell that removes a buff from an enemy. Use the table shape when it takes only stealable buffs | `"Spell"`, or `{ spell = "Spell", stealable = true }` |
-| `keepUp` | The combat buffs: buffs you keep on in a fight. In a fight with none of them on, the "Combat buff is off" alert shows the first one you know. The player can pick another on the Your class page. Leave it out to start the pick as None | `{ "Spell", "Spell" }` |
+| `keepUp` | The combat buffs: buffs you keep on in a fight. In a fight with none of them on, the "Combat buff is off" alert shows the first one you know. The player can pick another on the Alerts page. Leave it out to start the pick as None | `{ "Spell", "Spell" }` |
 | `shield` | The shields: protective spells you put up for a fight, like a Mage's Ice Barrier and Mana Shield. In a fight with none of them on, the "Shield is off" alert shows the first one you know. It has its own row, so a combat buff that is not a shield never hides it | `{ "Spell", "Spell" }` |
 | `resource` | A row of pips above your bars: the stacks of a buff, or a power like combo points | `{ aura = "Buff", max = 5 }`, or `{ power = "ComboPoints", onlyWith = "ENERGY" }`, or `nil` |
 | `auraMap` | Extra buff names that light an icon, when the buff's name differs from the spell's | `{ ["Spell"] = { "Buff" } }` |
@@ -101,4 +101,4 @@ Power names come in two kinds, and a wrong kind fails with no error:
 6. Run `tools\check.ps1`. It must say `all passed`.
 7. Restart the game (not `/reload`), log in on that class, and check each alert you added. Write what you checked in the pull request.
 
-`Classes.lua` explains each field again at the top of the file. Your own choices from the options and slash commands are saved for each class and win over the class file.
+`Spells/Names.lua` explains each field again at the top of the file. Your own choices from the options and slash commands are saved for each class and win over the class file.

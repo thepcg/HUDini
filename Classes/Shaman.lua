@@ -1,7 +1,7 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Shaman
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 	Levels and IDs are WoW Forever's (talentsforever.com data, 2026-11-18;
 	TICK-0177). Forever's cap is 60.
 ----------------------------------------------------------------------------]]

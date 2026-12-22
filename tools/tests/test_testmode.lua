@@ -1,7 +1,7 @@
--- TestMode.lua (TICK-0021): /hud test shows every part with sample values;
+-- Pages/TestMode.lua (TICK-0021): /hud test shows every part with sample values;
 -- /hud test again or the fight's start ends it, and puts every part back.
 
--- ns.FeedTest is the feed's own sample (FeedWatch.lua). The harness has no
+-- ns.FeedTest is the feed's own sample (Feed/Watch.lua). The harness has no
 -- item API for it, so a world counts the calls instead.
 local function Logged()
 	local w = H.world()

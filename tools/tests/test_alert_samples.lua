@@ -44,12 +44,12 @@ local function BaitIcon(w)
 	end
 end
 
--- The icons inside the right end of the target health bar.
+-- The icons on top of the target's plate.
 local function PurgeIcons(w)
-	local bar, list = w.ns.GetBar("targethealth"), {}
+	local bar, list = w.ns.Bars.plates.target, {}
 	for _, f in ipairs(Icons(w)) do
 		local point, to, rel = f:GetPoint(1)
-		if point == "RIGHT" and to == bar and rel == "RIGHT" then list[#list + 1] = f end
+		if point == "BOTTOMRIGHT" and to == bar and rel == "TOPRIGHT" then list[#list + 1] = f end
 	end
 	return list
 end
@@ -80,7 +80,7 @@ end)
 H.test("your buff's sample sits after the keep-up sample, left of the bar", function()
 	local w, ns = World()
 	ns.ShowAlertSamples(true)
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	local keepUp, own
 	for _, f in ipairs(Icons(w)) do
 		local point, to, rel = f:GetPoint(1)

@@ -2,7 +2,7 @@
 -- buff is off" icon shows a buff, the HUD icon of the spell that casts it
 -- glows, through the alert glow (it shows with the proc glow setting off).
 -- No alert, no glow. A fight hides your buffs, so HUDini goes by what it
--- last saw (Auras.lua BuffState): each test lets it see the buff off first.
+-- last saw (Auras/BuffState.lua BuffState): each test lets it see the buff off first.
 
 -- A shaman with Lightning Shield (10 minutes, learned) on the first icon
 -- and Arcane Intellect (1 hour, learned) on the second.

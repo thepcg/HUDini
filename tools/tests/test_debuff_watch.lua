@@ -1,4 +1,4 @@
--- Your debuffs on the target (TICK-0218, D-058, DebuffWatch.lua). A Hunter
+-- Your debuffs on the target (TICK-0218, D-058, Timers/DebuffWatch.lua). A Hunter
 -- with Serpent Sting: rank 1 is 1978 (the class file), the rank known now
 -- 13550 (GetSpellInfo), and the HUD icon holds rank 3, 13549, so the glow
 -- must find the icon by name. w.debuffs[name]: your debuff on the target
@@ -8,7 +8,7 @@
 -- w.hasTarget, w.enemy, w.dead. The fake AuraContainer is protected (a
 -- move in a fight fails the test) and its button refuses HUDini in a
 -- fight (w.blocked). Hidden auras out of a fight do not stop it: the game
--- dresses each button before it locks it (TargetDebuffs.lua, TICK-0270).
+-- dresses each button before it locks it (Auras/AuraRows.lua, TICK-0270).
 
 local STING, STING3, STING_NOW = 1978, 13549, 13550
 
@@ -54,7 +54,7 @@ local function World(setup)
 		end)
 		rawset(f, "AddAuraGroup", function(_, key, filter, opts)
 			seen.group, seen.filter, seen.max, seen.whileOn = key, filter, opts.maxFrameCount, seen.enabled
-			-- Only DebuffWatch.lua's containers count here (TargetDebuffs.lua
+			-- Only Timers/DebuffWatch.lua's containers count here (Auras/AuraRows.lua
 			-- makes its rows with the same fake).
 			if key == "debuff" then w.containers[#w.containers + 1] = f end
 			seen.ids = {}
@@ -332,8 +332,8 @@ H.test("Timer bar: the cooldown timer bars start below your debuffs' rows", func
 	H.eq(ns.DebuffBarRows(), 0, "none")
 end)
 
-H.test("DebuffWatch.lua reads no aura through any other door", function()
-	local src = H.readFile("DebuffWatch.lua")
+H.test("Timers/DebuffWatch.lua reads no aura through any other door", function()
+	local src = H.readFile("Timers/DebuffWatch.lua")
 	local code = src:gsub("%-%-%[%[.-%]%]", ""):gsub("%-%-[^\n]*", "")
 	for _, api in ipairs({ "UnitAura(", "GetAuraDataByIndex", "GetAuraDataByAuraInstanceID", "GetAuraDuration",
 			"GetUnitAuras", "GetPlayerAuraBySpellID" }) do

@@ -1,4 +1,4 @@
--- Delete lowest value item (DK, 2026-12-18), in Bags.lua: a button above
+-- Delete lowest value item (DK, 2026-12-18), in Extras/Bags.lua: a button above
 -- the bag window that holds your backpack. One click deletes the bag slot
 -- of gray (poor) items worth least: sell price times the stack. A tie
 -- goes to the smaller stack, then the lowest bag and slot. Bags 0-5 only,

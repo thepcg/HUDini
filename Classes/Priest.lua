@@ -1,7 +1,7 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Priest
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 	Levels and IDs are WoW Forever's (talentsforever.com data, 2026-11-18).
 ----------------------------------------------------------------------------]]
 
@@ -19,12 +19,12 @@ ns.RegisterClass("PRIEST", {
 	powers    = { "MANA" },
 	-- Inner Fire is in keepUp, so a fight shows it missing from level 12,
 	-- even before HUDini has seen it on you once (TICK-0211). It shares one
-	-- watch with the tracked buff Auras.lua learns: no second icon.
+	-- watch with the tracked buff Auras/ learns: no second icon.
 	keepUp    = { "Inner Fire" },             -- level 12, 10 min or 20 charges
 	-- Tracked buffs from the start (TICK-0204): each shows missing even
 	-- before HUDini has seen it on you once. Fortitude and Divine Spirit last
 	-- 1 hour, so they count in and out of a fight; Prayer of Fortitude and
-	-- Prayer of Spirit count for them (Classes.lua). Shadowguard lasts 10 min:
+	-- Prayer of Spirit count for them (Spells/). Shadowguard lasts 10 min:
 	-- in a fight only, once HUDini has read its length on you (D-033).
 	-- Not Touch of Weakness: it ends at the first melee hit.
 	trackBuff = {

@@ -1,5 +1,5 @@
 -- A buff under 30 minutes alerts only in a fight (D-033, TICK-0144).
--- Auras.lua saves each learned buff's full length (the aura's duration),
+-- Auras/ saves each learned buff's full length (the aura's duration),
 -- and a learned buff that lasts under 1800 s counts as missing only in a
 -- fight: out of one it gives no icon and does not show the HUD. A buff of
 -- 30 minutes or more, one with no end, and an old entry with no length

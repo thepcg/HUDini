@@ -59,7 +59,10 @@ ALLOW = [
     ("Frames HUDini replaces", "Locales/enUS.lua", "the Blizzard frames page header"),
     ("frames HUDini replaces", "README.md", "the Blizzard frames page"),
     ("unit frames", "README.md", "other addons' frames"),
-    ("UI-HUD-UnitFrame", "Bars.lua", "the game's own atlas names, for its PvP marks (TICK-0097)"),
+    ("UI-HUD-UnitFrame", "Bars/Target.lua", "the game's own atlas names, for its PvP marks (TICK-0097)"),
+    ("UI-PetMad", "Bars/UnitPlates.lua", "the game's own atlas names, for its pet faces"),
+    ("UI-PetNeutral", "Bars/UnitPlates.lua", "the game's own atlas names, for its pet faces"),
+    ("UI-PetHappiness", "Bars/UnitPlates.lua", "the game's own atlas names, for its pet faces"),
     ("from a loot window", "CHANGELOG.md", "the game's own loot window, not the feed"),
     # "display" and "credits" in their own sense.
     ("heads-up display", "*", "what HUD stands for (README, the .toc Notes)"),
@@ -96,8 +99,8 @@ EXACT = [
     ("Lightning Shield", "Classes/Shaman.lua", "the Shaman spell"),
     ("Water Shield", "Classes/Shaman.lua", "the Shaman spell"),
     ("Auto", "Locales/enUS.lua", "the feed's Line side choice, not class default"),
-    ("Kick", "Alerts.lua", "a voice clip file name (D-050)"),
-    ("Shield", "Alerts.lua", "a voice clip file name (D-050)"),
+    ("Kick", "Sound/ClassSounds.lua", "a voice clip file name (D-050)"),
+    ("Shield", "Sound/ClassSounds.lua", "a voice clip file name (D-050)"),
     ("Voice: Kick", "Locales/enUS.lua", "the voice clip says it (D-050)"),
     ("Voice: Shield", "Locales/enUS.lua", "the voice clip says it (D-050)"),
 ]

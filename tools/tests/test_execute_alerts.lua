@@ -1,4 +1,4 @@
--- Execute spells (TICK-0280, D-062, Alerts.lua section 10). A spell you can
+-- Execute spells (TICK-0280, D-062, Alerts/Execute.lua). A spell you can
 -- use only while your target's health is low (a Warrior's Execute) glows on
 -- the HUD while the game says you can use it on your target, on from the
 -- start, and can play a sound, off from the start, once at each change from

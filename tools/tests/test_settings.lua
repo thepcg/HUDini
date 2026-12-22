@@ -1,4 +1,4 @@
--- Core.lua and Classes.lua: the defaults a new install gets, and what a
+-- Core/Settings.lua and Spells/: the defaults a new install gets, and what a
 -- saved table keeps at login.
 
 local function Login(saved)

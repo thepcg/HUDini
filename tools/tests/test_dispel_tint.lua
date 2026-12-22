@@ -227,3 +227,22 @@ H.test("/hud debug aura says when the tint is kept", function()
 	H.ok(text:find("Dispellable debuff on you now%s+%?\n"), "the hidden type: ?")
 	H.ok(text:find("Power bar dispel tint%s+Poison, kept from the look before"), "kept: says so")
 end)
+
+H.test("the tint has an outline in its color, and both go together", function()
+	local w, ns = World()
+	local bar = ns.GetBar("power")
+	-- The outline: the bar's child with four edges.
+	local function Outline()
+		for _, f in ipairs(w.frames) do
+			if f:GetParent() == bar and rawget(f, "edges") then return f end
+		end
+	end
+	Look(w, ns)
+	H.ok(not Outline(), "no debuff yet: none is made")
+	w.raid[1] = Debuff("Poison")
+	Look(w, ns)
+	H.ok(Outline() and Outline():IsShown(), "a poison: the outline shows")
+	w.raid[1] = nil
+	Look(w, ns)
+	H.eq(Outline():IsShown(), false, "cured: gone")
+end)

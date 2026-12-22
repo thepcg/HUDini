@@ -1,4 +1,4 @@
--- The row of debuffs on you (TargetDebuffs.lua, TICK-0128, D-027): the
+-- The row of debuffs on you (Auras/AuraRows.lua, TICK-0128, D-027): the
 -- game's own AuraContainer, unit "player", filter "HARMFUL", right of your
 -- health bar, growing right. It is a child of the HUD's anchor and follows
 -- the HUD's body: on while the body shows, off while it hides, with the
@@ -70,26 +70,17 @@ local function Count(seen, call)
 	return n
 end
 
--- Where the row must be: a gap right of the health bar's right end, its
--- bottom on the bar's bottom, both on the HUD's anchor.
-local function Want(ns)
-	local bar = ns.GetBar("health")
-	local p, to, rp, x, y = bar:GetPoint(1)
-	H.eq(p, "BOTTOMLEFT", "the bar: its bottom left")
-	H.eq(to, ns.HUDini, "the bar: on the anchor")
-	H.eq(rp, "TOPLEFT", "the bar: at its top left")
-	return x + bar:GetWidth() + 3, y
-end
-
+-- Where the row must be: in the foot of your plate, on the HUD's anchor.
 local function Check(ns, row, what)
-	local wantX, wantY = Want(ns)
+	local spot, plate = ns.Bars.spots.playerdebuffs, ns.Bars.spots.player
 	local p, to, rp, x, y = row:GetPoint(1)
 	H.eq(row:GetNumPoints(), 1, what .. ": one point")
 	H.eq(p, "BOTTOMLEFT", what .. ": its bottom left")
-	H.eq(to, ns.HUDini, what .. ": on the anchor, not on the bar")
+	H.eq(to, ns.HUDini, what .. ": on the anchor, not on the plate")
 	H.eq(rp, "TOPLEFT", what .. ": at the anchor's top left")
-	H.eq(x, wantX, what .. ": a gap right of the bar")
-	H.eq(y, wantY, what .. ": on the bar's bottom")
+	H.eq(x, spot.x, what .. ": its spot")
+	H.eq(y, spot.y, what .. ": its spot's bottom")
+	H.ok(x >= plate.x and x + spot.width <= plate.x + plate.width, what .. ": inside the plate's sides")
 end
 
 H.test("on by default: every debuff on you, the game's row, a child of the anchor", function()
@@ -104,7 +95,7 @@ H.test("on by default: every debuff on you, the game's row, a child of the ancho
 	H.ok(seen.parent ~= ns.HUDini.body, "not of the body: it hides in a fight")
 	H.eq(seen.groups, 1, "one group")
 	H.eq(seen.filter, "HARMFUL", "every harmful aura, not only yours")
-	H.eq(seen.opts.maxFrameCount, 8, "up to 8 icons")
+	H.eq(seen.opts.maxFrameCount, 5, "as many as one line holds")
 	H.eq(type(seen.opts.initializeFrame), "function", "HUDini dresses each icon")
 	H.eq(seen.groupWhileOn, false, "switched off before the group goes in")
 	H.eq(seen.preview, false, "no Edit Mode samples")
@@ -115,28 +106,33 @@ H.test("on by default: every debuff on you, the game's row, a child of the ancho
 	H.eq(ns.TargetBuffRow().seen.unit, "target", "both")
 end)
 
-H.test("placed right of your health bar, growing right, one line of 8", function()
+H.test("placed in the foot of your plate, growing right, one line", function()
 	local w, ns = World()
 	local row = ns.PlayerDebuffRow()
 	Check(ns, row, "at load")
+	H.ok(ns.Bars.spots.playerdebuffs.y < ns.Bars.spots.player.y + 20, "at the plate's foot")
 	H.eq(row.seen.anchor, "BOTTOMLEFT", "icons start at the bottom left")
 	H.eq(row.seen.growth[1], "RIGHT", "and grow right")
-	H.eq(row.seen.line, 8 * (30 + 3), "a line holds 8 icons of the health bar's height")
-	H.eq(row.seen.opts.maxFrameCount * (30 + 3), row.seen.line, "8 icons fill one line: it never wraps")
+	H.eq(row.seen.line, ns.PlateInner(), "a line is as wide as the plate's inside")
+	H.ok(row.seen.opts.maxFrameCount * ns.Bars.AURA_SLOT <= row.seen.line, "its icons fit in one line: it never wraps")
 	H.eq(row.seen.layoutKey, "onyou", "its own group's layout")
-	-- A new bar height, more icons or a new place: the row follows.
-	local db = w.env.HUDiniDB
-	db.healthHeight = 24
-	db.minIcons = (db.minIcons or 1) + 4
+	w.env.HUDiniDB.plateWidth = 240
 	ns.HUDini:Layout()
 	Check(ns, row, "after a layout")
-	H.eq(row.seen.line, 8 * (24 + 3), "the line follows the icon size")
-	db.growRight = not db.growRight
-	ns.HUDini:Layout()
-	Check(ns, row, "growing the other way")
+	H.eq(row.seen.line, 240 - 14, "the line follows the plate")
 end)
 
-H.test("its icons are the health bar's height and take mouse-over, not clicks", function()
+H.test("with a pet the foot is the pet's: the row stands over the plate, clear of your pet's", function()
+	local w, ns = World()
+	w.env.UnitExists = function(u) return u == "pet" or u == "player" end
+	ns.HUDini:Layout()
+	local spots = ns.Bars.spots
+	Check(ns, ns.PlayerDebuffRow(), "with a pet")
+	H.ok(spots.playerdebuffs.y > spots.player.y + spots.player.height, "over the plate")
+	H.ok(spots.playerdebuffs.x + spots.playerdebuffs.width <= spots.petauras.x - spots.petauras.width, "left of your pet's")
+end)
+
+H.test("its icons have the time beside the picture, and take mouse-over, not clicks", function()
 	local w, ns = World()
 	local row = ns.PlayerDebuffRow()
 	local b = w:Frame(nil, w.env.UIParent, { mouse = true })
@@ -147,12 +143,10 @@ H.test("its icons are the health bar's height and take mouse-over, not clicks", 
 	row.seen.opts.initializeFrame(b)
 	H.ok(got.icon and got.cooldown and got.count, "an icon, a time and a stack text")
 	H.eq(next(got.countOpts), nil, "no formatter: it would get a secret count")
-	H.eq(b:GetWidth(), 30, "the health bar's height")
+	H.eq(b:GetHeight(), ns.Bars.FOOT, "as high as the foot")
+	H.ok(b:GetWidth() >= got.icon:GetWidth() + 16, "room for the time beside the picture")
 	H.eq(b:IsMouseMotionEnabled(), true, "mouse-over, for the game's tooltip")
 	H.eq(b:IsMouseClickEnabled(), false, "no click")
-	w.env.HUDiniDB.healthHeight = 22
-	ns.HUDini:Layout()
-	H.eq(b:GetWidth(), 22, "resized with the health bar")
 end)
 
 H.test("a new target asks it nothing: it is always on you", function()
@@ -243,7 +237,7 @@ H.test("a row that is off stays off when the body shows", function()
 	ns.UpdateModules()
 	H.eq(row.seen.enabled, true, "on again")
 	H.eq(row:IsShown(), true, "shown again")
-	H.eq(#w.containers, 3, "the same row")
+	H.eq(#w.containers, 4, "the same row")
 end)
 
 H.test("only with Health bar on; Target health bar does not matter", function()
@@ -275,14 +269,14 @@ H.test("off in a fight: switched off at once, the hide waits; on again in it: pl
 	H.eq(row:IsShown(), false, "hidden when the fight ends")
 	w.combat = true
 	db.showPlayerDebuffs = true
-	db.healthHeight = 20
+	db.plateWidth = 240
 	ns.UpdateModules()
 	ns.HUDini:Layout()
 	H.eq(row.seen.enabled, true, "on in the fight")
 	w.combat = false
 	w:fire("PLAYER_REGEN_ENABLED")
 	H.eq(row:IsShown(), true, "shown when it ends")
-	H.eq(row.seen.line, 8 * (20 + 3), "placed when it ends")
+	H.eq(row.seen.line, 240 - 14, "placed when it ends")
 end)
 
 H.test("turned on in a fight: built after it, nothing blocked", function()
@@ -299,25 +293,6 @@ H.test("turned on in a fight: built after it, nothing blocked", function()
 	H.ok(row, "built when the fight ends")
 	H.eq(row.seen.unit, "player", "on you")
 	Check(ns, row, "placed")
-end)
-
-H.test("the target's rows do not stack on it", function()
-	local w, ns = World()
-	local db = w.env.HUDiniDB
-	local function Where(row)
-		local _, to, _, x, y = row:GetPoint(1)
-		return to, x, y
-	end
-	local to, x, y = Where(ns.TargetDebuffRow())
-	H.eq(to, ns.HUDini.mover, "your debuffs on the target: on the HUD")
-	H.eq(x, 1, "x")
-	H.eq(y, 3, "the first line")
-	H.eq((Where(ns.TargetBuffRow())), ns.TargetDebuffRow(), "the target's buffs on that row")
-	db.showTargetDebuffs = false
-	ns.UpdateModules()
-	to, x, y = Where(ns.TargetBuffRow())
-	H.eq(to, ns.HUDini.mover, "your debuffs off: the buffs on the HUD, not on the row beside the bars")
-	H.eq(y, 3, "the first line")
 end)
 
 H.test("a client without the frame type: no error, no row, and debug says why", function()
@@ -337,12 +312,18 @@ H.test("a client without the frame type: no error, no row, and debug says why", 
 	H.eq(ns.PlayerDebuffRow(), false, "still no row, and nothing threw")
 end)
 
-H.test("the option: under Bars, after Target buffs, grey without Health bar", function()
-	local src = H.readFile("Options.lua")
-	local buffs = src:find('"showTargetBuffs"', 1, true)
-	local mine = src:find('"showPlayerDebuffs"', 1, true)
-	H.ok(buffs and mine and mine > buffs, "after Target buffs")
-	local after = src:sub(mine, mine + 200)
-	H.ok(after:find('On("showHealth"), "showHealth")', 1, true), "greyed by Health bar")
-	H.eq(select(2, src:gsub('"showPlayerDebuffs"', "")), 1, "one checkbox")
+H.test("the option: on the You page, after your health, grey without it", function()
+	local w, ns = World()
+	local db = w.env.HUDiniDB
+	local at, mine = {}, nil
+	for i, row in ipairs(ns.Form.FindPage("page.you").rows) do
+		local v = row.data.setting and row.data.setting.variable
+		if v then at[v] = i end
+		if v == "HUDini_showPlayerDebuffs" then mine = row end
+	end
+	H.ok(mine and at.HUDini_showPlayerDebuffs > at.HUDini_showHealth, "after Your health")
+	db.showHealth = false
+	H.eq(mine:IsLive(), false, "gray")
+	db.showHealth = true
+	H.eq(mine:IsLive(), true)
 end)

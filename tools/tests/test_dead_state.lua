@@ -131,7 +131,7 @@ H.test("a target that stands up with no health change loses its word", function(
 	Normal(w, ns, "targethealth", "stood up")
 end)
 
-H.test("the word on the target sits at the top line's end, and the name stops short of it", function()
+H.test("the word on the target sits at the number's place, and the name stops short of it", function()
 	local w, ns = World()
 	local bar = Bar(ns, "targethealth")
 	w:fire("PLAYER_TARGET_CHANGED")
@@ -150,7 +150,7 @@ H.test("the word on the target sits at the top line's end, and the name stops sh
 	w.env.HUDiniDB.barNumbers = "off"
 	w:fire("PLAYER_TARGET_CHANGED")
 	_, to = bar.name:GetPoint(2)
-	H.eq(to, bar, "numbers off: the name runs to the bar's end")
+	H.eq(to, bar.numbers, "numbers off: the empty number takes no room")
 end)
 
 H.test("a secret dead answer draws no word and throws nothing", function()
@@ -199,7 +199,7 @@ end)
 
 H.test("a throw or a missing API draws only what the game did answer", function()
 	-- UnitIsGhost throws, then is missing: a ghost reads Dead, from the plain
-	-- UnitIsDeadOrGhost. (Alerts.lua asks UnitIsDeadOrGhost and
+	-- UnitIsDeadOrGhost. (Alerts/ asks UnitIsDeadOrGhost and
 	-- UnitIsConnected outside a pcall, so only UnitIsGhost throws here.)
 	local w, ns = World()
 	w.ghost.player = true

@@ -126,7 +126,7 @@ H.test("the first missing row in class file order shows", function()
 	H.eq(Icon(ns).tex.file, 1000 + 6265, "the shard's icon")
 end)
 
--- The wake: Core.lua's ShouldShow.
+-- The wake: HUD/Visibility.lua's ShouldShow.
 local function Idle(w)
 	local db = w.env.HUDiniDB
 	db.hideWhenIdle, db.locked, db.showWhenPower = true, true, false
@@ -176,8 +176,8 @@ H.test("a bag event before login builds no health bar", function()
 	Classes.Use(w)
 	local ns = w:load(unpack(H.tocFiles()))
 	local asked = 0
-	local real = ns.GetBar
-	ns.GetBar = function(...) asked = asked + 1 return real(...) end
+	local real = ns.LeftDock
+	ns.LeftDock = function(...) asked = asked + 1 return real(...) end
 	w:fire("ADDON_LOADED", "HUDini")
 	w:fire("PLAYER_LOGIN")
 	w:fire("BAG_UPDATE_DELAYED")

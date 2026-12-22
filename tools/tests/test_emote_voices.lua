@@ -1,5 +1,5 @@
 -- Mute emote voices (TICK-0284, D-063): one box, off at the start, mutes the
--- sound files of every player emote for every race. ErrorVoice.lua. The
+-- sound files of every player emote for every race. Extras/VoiceMutes.lua. The
 -- skyborne elves' /oom files are also their "not enough mana" line, so the
 -- two boxes share them: neither may unmute what the other still holds.
 

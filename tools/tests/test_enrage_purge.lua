@@ -47,12 +47,12 @@ local function World(known)
 	return w, ns
 end
 
--- The purge icons on the target bar that show, right to left.
+-- The purge icons on the target's plate that show, right to left.
 local function PurgeIcons(w)
-	local bar, out = w.ns.GetBar("targethealth"), {}
+	local bar, out = w.ns.Bars.plates.target, {}
 	for _, f in ipairs(w.frames) do
 		local point, to, rel = f:GetPoint(1)
-		if f:GetParent() == bar and f.tex and point == "RIGHT" and to == bar and rel == "RIGHT" and f:IsShown() then
+		if f.tex and point == "BOTTOMRIGHT" and to == bar and rel == "TOPRIGHT" and f:IsShown() then
 			out[#out + 1] = f
 		end
 	end
@@ -204,4 +204,19 @@ H.test("a magic purge never opens a hidden buff", function()
 	w.auras["targetHELPFUL"] = { Hidden(w) }
 	ns.UpdateAlerts()
 	H.eq(#PurgeIcons(w), 0, "hidden: none, and never read")
+end)
+
+H.test("the purge icons stand over the plate, clear of its words and each other", function()
+	local w, ns = World()
+	w.auras["target" .. FILTER] = { { dispelName = "", icon = 1 }, { dispelName = "", icon = 2 } }
+	ns.UpdateAlerts()
+	local icons = PurgeIcons(w)
+	H.eq(#icons, 2, "two icons")
+	local _, _, _, x1, y1 = icons[1]:GetPoint(1)
+	local _, _, _, x2 = icons[2]:GetPoint(1)
+	H.ok(y1 > 0, "over the plate's top")
+	H.ok(x1 - x2 >= icons[1]:GetWidth(), "the second left of the first")
+	ns.LayoutBars({ left = 0, right = 400, top = 0, bottom = -40, rowLeft = 0, rowRight = 400 })
+	H.ok(ns.Bars.spots.targetbuffs.y >= ns.Bars.spots.target.y + ns.Bars.spots.target.height + y1 + icons[1]:GetHeight(),
+		"the target's buffs run over them")
 end)

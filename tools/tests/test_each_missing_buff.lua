@@ -224,7 +224,7 @@ H.test("nine buffs off and a bare weapon: eight icons, the weapon buff last, and
 	ns.PlaySoundChoice = function(_, default) played[#played + 1] = default end
 	ns.SetClassAlertSound(ns.WEAPON_BUFF_SOUND.setting, true)
 	ns.UpdateBuffMissing()
-	H.eq(#ns.missingBuffIDs, 9, "Auras.lua still lists all nine")
+	H.eq(#ns.missingBuffIDs, 9, "Auras/ still lists all nine")
 	H.eq(Shown(ns), "9001,9002,9003,9004,9005,9006,9007," .. RB, "seven of yours, then the weapon buff")
 	H.eq(table.concat(played, ","), ns.WEAPON_BUFF_SOUND.sound, "the weapon buff's sound, with its icon")
 end)

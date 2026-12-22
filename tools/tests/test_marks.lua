@@ -203,29 +203,27 @@ H.test("an atlas the client lacks draws no mark and moves no text", function()
 	local bar = w.ns.GetBar("targethealth")
 	H.eq(TargetMark(w), nil, "no Horde atlas on the target either")
 	local _, to = bar.level:GetPoint(1)
-	H.eq(to, bar, "the level stays at the bar's left end")
+	H.eq(to, bar, "the level keeps its place")
 	w.env.C_Texture.GetAtlasInfo = function() error("no") end
 	w.faction.target = "Alliance"
 	H.eq(TargetMark(w), nil, "a throw: no mark")
 end)
 
-H.test("the level moves right of the mark, and the rank sits after the level", function()
+H.test("on the target's bar: the mark at its end, then the rank, then its kind", function()
 	local w = World()
 	local bar = w.ns.GetBar("targethealth")
 	w.targetIsPlayer, w.pvp.target, w.rank = true, true, "elite"
 	TargetMark(w)
-	local _, to, rel = bar.level:GetPoint(1)
-	H.ok(to == bar.pvp and rel == "RIGHT", "the level is right of the mark")
-	_, to, rel = bar.rank:GetPoint(1)
-	H.ok(to == bar.level and rel == "BOTTOMRIGHT", "the rank is right of the level")
-	_, to, rel = bar.name:GetPoint(1)
-	H.ok(to == bar.rank and rel == "BOTTOMRIGHT", "the name is right of the rank")
+	local _, to, rel = bar.rank:GetPoint(1)
+	H.ok(to == bar.pvp and rel == "LEFT", "the rank is left of the mark")
+	_, to, rel = bar.info:GetPoint(1)
+	H.ok(to == bar.rank and rel == "LEFT", "its kind is left of the rank")
 	w.pvp.target, w.rank = false, nil
 	TargetMark(w)
+	_, to, rel = bar.rank:GetPoint(1)
+	H.ok(to == bar and rel == "RIGHT", "no mark: the bar's end")
 	_, to = bar.level:GetPoint(1)
-	H.eq(to, bar, "no mark: the level goes back to the bar's left end")
-	_, to, rel = bar.name:GetPoint(1)
-	H.ok(to == bar.level and rel == "BOTTOMRIGHT", "no rank: the name is right of the level")
+	H.eq(to, bar, "the level keeps its place in the header")
 end)
 
 --------------------------------------------------------------------------------

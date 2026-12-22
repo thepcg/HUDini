@@ -1,4 +1,4 @@
--- Bars.lua when the game hides an answer (TICK-0112). Each test first runs
+-- Bars/ when the game hides an answer (TICK-0112). Each test first runs
 -- the value that WOULD change what HUDini draws, plain, and checks that it
 -- does. Then it flags that same value secret and checks that HUDini draws
 -- what it draws for no answer, and throws nothing. So a missing Plain() or

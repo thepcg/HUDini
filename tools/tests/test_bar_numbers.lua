@@ -1,4 +1,4 @@
--- Health and power numbers on the bars (Bars.lua, TICK-0102). barNumbers
+-- Health and power numbers on the bars (Bars/, TICK-0102). barNumbers
 -- is "off", "percent", "number", "both" or "custom" (TICK-0265), on your
 -- health and power bars and your target's. The game does all the maths:
 -- UnitHealthPercent and
@@ -336,24 +336,17 @@ H.test("no target, or a target with no power: no target number", function()
 	H.eq(t[4], "", "no target: no power number")
 end)
 
-H.test("the name stops short of the health number; line 2 runs to the bar's end", function()
+H.test("the name stops short of the health number, in every mode", function()
 	local w, ns = World()
-	local bar = ns.GetBar("targethealth")
-	local _, to = bar.name:GetPoint(2)
-	H.eq(to, bar.numbers, "the name stops at the health number")
-	-- The power number is on the target's power bar (TICK-0126).
-	_, to = bar.info:GetPoint(2)
-	H.eq(to, bar, "line 2 runs to the bar's end")
-	w.env.HUDiniDB.barNumbers = "off"
-	w:fire("PLAYER_TARGET_CHANGED")
-	_, to = bar.name:GetPoint(2)
-	H.eq(to, bar, "off: the name runs to the bar's end")
-	_, to = bar.info:GetPoint(2)
-	H.eq(to, bar, "off: line 2 runs to the bar's end")
-	w.env.HUDiniDB.barNumbers = "custom"
-	w:fire("PLAYER_TARGET_CHANGED")
-	_, to = bar.name:GetPoint(2)
-	H.eq(to, bar.numbers, "your own text: the name stops at it")
+	for _, mode in ipairs({ "percent", "off", "both", "custom" }) do
+		w.env.HUDiniDB.barNumbers = mode
+		w:fire("PLAYER_TARGET_CHANGED")
+		for _, key in ipairs({ "health", "targethealth" }) do
+			local bar = ns.GetBar(key)
+			H.eq(select(2, bar.name:GetPoint(2)), bar.numbers, mode .. ", " .. key)
+		end
+	end
+	H.eq(select(2, ns.GetBar("targethealth").info:GetPoint(2)), ns.GetBar("targethealth"), "line 2 runs along the bar")
 end)
 
 --------------------------------------------------------------------------------
@@ -508,93 +501,42 @@ H.test("custom: a widget that refuses the values shows nothing, not the old text
 	H.eq(fs:GetText(), "", "refused: empty")
 end)
 
--- The options rows (Options.lua): the choice, and a text box for each bar
+-- The options rows (Options/): the choice, and a text box for each bar
 -- kind. The Settings panel here is a fake that keeps what the rows need.
-local function Panel()
-	local rows, choices, settings, callbacks = {}, nil, {}, {}
-	local w, ns = World(function(w)
-		local S = w.env.Settings
-		S.RegisterAddOnSetting = function(_, variable, key, tbl)
-			local setting = H.Fake()
-			rawset(setting, "GetVariable", function() return variable end)
-			rawset(setting, "GetValue", function() return tbl[key] end)
-			rawset(setting, "SetValue", function(_, v)
-				tbl[key] = v
-				for _, fn in ipairs(callbacks[variable] or {}) do fn() end
-			end)
-			settings[variable] = setting
-			return setting
-		end
-		S.SetOnValueChangedCallback = function() end
-		S.CreateDropdown = function(_, setting, getOptions)
-			local name = rawget(setting, "GetVariable")
-			if name and name() == "HUDini_barNumbers" then choices = getOptions end
-			return H.Fake()
-		end
-		S.CreateControlTextContainer = function()
-			local list = {}
-			return { Add = function(_, v, label) list[#list + 1] = { v, label } end,
-				GetData = function() return list end }
-		end
-		S.CreateElementInitializer = function(template, data)
-			local init = H.Fake()
-			rawset(init, "data", data)
-			local variable = data.textSetting and rawget(data.textSetting, "GetVariable")
-			if variable then rows[variable()] = init end
-			return init
-		end
-	end)
-	-- A row frame, as far as the row reads it: its value callbacks run
-	-- when the setting is set.
-	local function Frame()
-		local frame = w:Frame(nil, w.env.UIParent)
-		frame.Init = function() end
-		frame.Release = function(self) self.released = true end
-		frame.cbrHandles = { SetOnValueChangedCallback = function(_, variable, fn)
-			callbacks[variable] = callbacks[variable] or {}
-			table.insert(callbacks[variable], fn)
-		end }
-		return frame
+local function Rows(ns)
+	local rows = {}
+	for _, row in ipairs(ns.Form.FindPage("page.whole").rows) do
+		local setting = row.data.setting or row.data.textSetting
+		if setting then rows[setting.variable] = row end
 	end
-	local oldCreate = w.env.CreateFrame
-	w.env.CreateFrame = function(...)
-		local f = oldCreate(...)
-		if select(4, ...) == "InputBoxTemplate" then
-			f.SetMaxLetters, f.SetCursorPosition = function() end, function() end
-			-- As the game: losing the focus fires only for a box that has it.
-			f.SetFocus = function(self) self.focused = true end
-			f.HasFocus = function(self) return self.focused == true end
-			f.ClearFocus = function(self)
-				if not self.focused then return end
-				self.focused = false
-				local lost = self:GetScript("OnEditFocusLost")
-				if lost then lost(self) end
-			end
-			-- The template's own scripts (it clears the highlight).
-			f.templateLost = function(self) self.highlightCleared = true end
-			f.templateEscape = function(self) self:ClearFocus() end
-			-- Typing, as the game's edit box: GetText gives a typed | as ||.
-			f.Type = function(self, typed) self:SetText((typed:gsub("|", "||"))) end
-			f:SetScript("OnEditFocusLost", f.templateLost)
-			f:SetScript("OnEscapePressed", f.templateEscape)
-		end
-		return f
+	return rows
+end
+
+-- The text box of a row as the window draws it.
+local function Box(w, ns, row)
+	w.env.HUDiniDB.welcomeSeen = true -- so no setup takes their place
+	ns.OpenOptions()
+	ns.OptionsWindow.Go("page.whole")
+	for _, f in ipairs(w.frames) do
+		if f.click and f.title and f:IsShown() then w:Run(f, "OnClick") break end -- More
 	end
-	return w, ns, { rows = rows, choices = choices, settings = settings, Frame = Frame }
+	for _, f in ipairs(w.frames) do
+		if f.row == row and f:IsShown() then return f.control end
+	end
 end
 
 H.test("custom: Your own text is a choice, with a box for health and one for power", function()
-	local w, ns, p = Panel()
-	local T = ns.TEXT[0]
-	H.ok(p.choices, "the numbers dropdown was built")
-	local last = p.choices()[#p.choices()]
+	local w, ns = World()
+	local T, rows = ns.TEXT[0], Rows(ns)
+	local choices = rows.HUDini_barNumbers.data.choices()
+	local last = choices[#choices]
 	H.eq(last[1], "custom", "the last choice saves custom")
 	H.eq(last[2], T["opt.barNumbers.custom"], "its label")
 	for _, key in ipairs({ "barTextHealth", "barTextPower" }) do
-		local init = p.rows["HUDini_" .. key]
-		H.ok(init, key .. ": a row")
-		H.eq(init.data.name, T["opt." .. key], key .. ": its label")
-		H.eq(init.data.tooltip, T["opt." .. key .. ".tip"], key .. ": its tooltip")
+		local row = rows["HUDini_" .. key]
+		H.eq(row.kind, "text", key .. ": a text box")
+		H.eq(row.data.name, T["opt." .. key], key .. ": its label")
+		H.eq(row.data.tooltip, T["opt." .. key .. ".tip"], key .. ": its tooltip")
 		H.ok(T["opt." .. key .. ".tip"]:find("[percent], [current], [max] and [missing]", 1, true),
 			key .. ": the tooltip names the tags")
 	end
@@ -602,93 +544,60 @@ H.test("custom: Your own text is a choice, with a box for health and one for pow
 end)
 
 H.test("custom: the box shows the saved text, saves on Enter, and Escape puts it back", function()
-	local w, ns, p = Panel()
-	local db = w.env.HUDiniDB
-	local init = p.rows.HUDini_barTextHealth
-	local frame = p.Frame()
-	init.InitFrame(init, frame)
-	local box = frame.hudiniTextBox
+	local w, ns = World()
+	local db, rows = w.env.HUDiniDB, Rows(ns)
+	local row = rows.HUDini_barTextHealth
+	H.eq(row:IsLive(), false, "gray: the numbers are Percentage")
+	rows.HUDini_barNumbers.data.setting:SetValue("custom")
+	H.eq(row:IsLive(), true, "Your own text: the box takes text")
+	local box = Box(w, ns, row)
 	H.ok(box, "a text box")
 	H.eq(box:GetText(), "[percent]%", "the saved text")
-	H.eq(box:IsEnabled(), false, "grayed: the numbers are Percentage")
-	p.settings.HUDini_barNumbers:SetValue("custom")
-	H.eq(box:IsEnabled(), true, "Your own text: the box takes text")
 
-	box:SetFocus()
 	box:SetText("[current]/[max]")
-	box:GetScript("OnEnterPressed")(box)
+	w:Run(box, "OnEnterPressed")
 	H.eq(db.barTextHealth, "[current]/[max]", "Enter saves")
-	H.eq(box:HasFocus(), false, "and lets go of the box")
 	w:fire("PLAYER_TARGET_CHANGED")
 	H.eq(ns.GetBar("health").numbers:GetText(), "12.3k/14.3k", "and the bar shows it")
 
-	-- A typed | is saved as the box gives it (||) and shows as one |.
-	box:SetFocus()
-	box:Type("HP | [percent]")
-	box:GetScript("OnEnterPressed")(box)
+	-- The game's box gives a typed | as ||: saved so, and one | on the bar.
+	box:SetText("HP || [percent]")
+	w:Run(box, "OnEnterPressed")
 	H.eq(db.barTextHealth, "HP || [percent]", "a typed | is saved as the box gives it")
 	w:fire("PLAYER_TARGET_CHANGED")
 	H.eq(ns.GetBar("health").numbers:GetText(), "HP || 87", "and shows as one | on the bar")
-	box:SetFocus()
-	box:Type("[current]/[max]")
-	box:GetScript("OnEnterPressed")(box)
 
-	box:SetFocus()
 	box:SetText("typed, not wanted")
-	box:GetScript("OnEscapePressed")(box)
-	H.eq(box:GetText(), "[current]/[max]", "Escape puts the saved text back")
-	H.eq(db.barTextHealth, "[current]/[max]", "and saves nothing")
+	w:Run(box, "OnEscapePressed")
+	H.eq(box:GetText(), "HP || [percent]", "Escape puts the saved text back")
+	H.eq(db.barTextHealth, "HP || [percent]", "and saves nothing")
 
-	box:SetFocus()
 	box:SetText("[max]")
-	box.highlightCleared = nil
-	box:ClearFocus()
+	w:Run(box, "OnEditFocusLost")
 	H.eq(db.barTextHealth, "[max]", "losing the focus saves")
-	H.eq(box.highlightCleared, true, "and the template still clears the highlight")
 
-	p.settings.HUDini_barTextHealth:SetValue("[percent]%")
-	H.eq(box:GetText(), "[percent]%", "Defaults fills the box again")
-
-	-- A frame given to another row saves the text still typed, and lets go.
-	p.settings.HUDini_barNumbers:SetValue("percent")
-	H.eq(box:IsEnabled(), false, "grayed again")
-	box:SetFocus()
-	box:SetText("[missing]")
-	init.Resetter(init, frame)
-	H.eq(db.barTextHealth, "[missing]", "the typed text is saved")
-	H.eq(box:IsShown(), false, "the box hides")
-	H.ok(rawequal(box:GetScript("OnEditFocusLost"), box.templateLost), "the template's focus script is back")
-	H.ok(rawequal(box:GetScript("OnEscapePressed"), box.templateEscape), "the template's Escape is back")
-	H.eq(box:GetScript("OnEnterPressed"), nil, "and no Enter script of the row")
-	H.eq(box:IsEnabled(), true, "and is enabled for its next row")
-	H.eq(frame.released, true, "the row frame is released")
+	row.data.textSetting:SetValueToDefault()
+	w:runTimers()
+	H.eq(box:GetText(), "[percent]%", "Put this page back fills the box again")
 	H.eq(db.barTextPower, "[percent]%", "the other box's text is not touched")
 end)
 
 H.test("custom: /hud reset is not undone by a box the player did not change", function()
-	local w, ns, p = Panel()
+	local w, ns = World()
 	local db = w.env.HUDiniDB
-	db.barTextHealth = "[current]"
-	local init = p.rows.HUDini_barTextHealth
-	local frame = p.Frame()
-	init.InitFrame(init, frame)
-	local box = frame.hudiniTextBox
+	db.barNumbers, db.barTextHealth = "custom", "[current]"
+	local box = Box(w, ns, Rows(ns).HUDini_barTextHealth)
 	H.eq(box:GetText(), "[current]", "the saved text")
-	-- /hud reset writes the saves directly: no value-changed callback.
+	-- /hud reset writes the saves directly: no setting announces it.
 	w:slash("/hud reset settings")
 	w:slash("/hud reset yes")
+	w:runTimers()
 	H.eq(db.barTextHealth, "[percent]%", "reset to the default")
-	box:SetFocus()
-	box:ClearFocus()
+	w:Run(box, "OnEditFocusLost")
 	H.eq(db.barTextHealth, "[percent]%", "a click in and out keeps the reset")
-	box:SetFocus()
 	box:SetText("[max]")
-	box:ClearFocus()
+	w:Run(box, "OnEditFocusLost")
 	H.eq(db.barTextHealth, "[max]", "a changed box still saves")
-	-- Leaving a box with no focus saves nothing (the game fires no event).
-	box:SetText("[missing]")
-	init.Resetter(init, frame)
-	H.eq(db.barTextHealth, "[max]", "a box without the focus saves nothing on release")
 end)
 
 H.test("custom: [missing] on a power bar never shows health", function()
@@ -721,26 +630,15 @@ H.test("custom: a value the game gives as nil is left out, not a blank line", fu
 	Same(Custom(w, ns, "[current]/[max]", "[current]"), { "12.3k/", "4.2k", "800/", "300" }, "no max")
 end)
 
-H.test("custom: the text stays inside the bar; on the target it keeps the name's half", function()
-	local w, ns = World()
-	for _, key in ipairs({ "health", "power" }) do
-		local fs = ns.GetBar(key).numbers
+H.test("custom: the power's text stays inside its bar", function()
+	local _, ns = World()
+	for _, key in ipairs({ "power", "targetpower" }) do
+		local bar = ns.GetBar(key)
+		local fs = bar.numbers
 		H.eq(fs:GetNumPoints(), 2, key .. ": two anchors give the text a width")
 		local a, to = fs:GetPoint(1)
-		H.eq(a .. tostring(rawequal(to, ns.GetBar(key))), "LEFTtrue", key .. ": from the bar's left")
+		H.eq(a .. tostring(rawequal(to, bar)), "LEFTtrue", key .. ": from the bar's left")
 		a, to = fs:GetPoint(2)
-		H.eq(a .. tostring(rawequal(to, ns.GetBar(key))), "RIGHTtrue", key .. ": to its right")
+		H.eq(a .. tostring(rawequal(to, bar)), "RIGHTtrue", key .. ": to its right")
 	end
-	local bar = ns.GetBar("targethealth")
-	H.eq(bar.numbers:GetNumPoints(), 1, "Percentage: the target's number takes the room it needs")
-	Custom(w, ns, "[current]", "[current]")
-	H.eq(bar.numbers:GetNumPoints(), 2, "your own text: two anchors")
-	local a, to, rel = bar.numbers:GetPoint(2)
-	H.eq(a .. rel, "BOTTOMLEFTCENTER", "it starts at the bar's middle")
-	H.ok(rawequal(to, bar), "of the target's bar")
-	local _, nameTo = bar.name:GetPoint(2)
-	H.ok(rawequal(nameTo, bar.numbers), "the name stops at it")
-	w.env.HUDiniDB.barNumbers = "percent"
-	w:fire("PLAYER_TARGET_CHANGED")
-	H.eq(bar.numbers:GetNumPoints(), 1, "back to Percentage: one anchor again")
 end)

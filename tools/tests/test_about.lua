@@ -6,11 +6,6 @@ local function AboutWorld(opts)
 	opts = opts or {}
 	local w = H.world()
 	w.version = opts.version
-	w.buttons = {}
-	w.env.CreateSettingsButtonInitializer = function(name, text, click, tooltip)
-		w.buttons[name] = { text = text, click = click, tooltip = tooltip }
-		return H.Fake()
-	end
 	w:loadAddon()
 	if opts.link then w.ns.LINKS.issues = opts.link end
 	return w, w.ns
@@ -53,10 +48,13 @@ H.test("a .toc with no version shows Version unknown", function()
 end)
 
 H.test("the About HUDini button in the options opens the window", function()
-	local w = AboutWorld({ version = "1.0.0" })
-	local b = w.buttons["About HUDini"]
+	local w, ns = AboutWorld({ version = "1.0.0" })
+	local b
+	for _, row in ipairs(ns.Form.FindPage("page.about").rows) do
+		if row.data.name == "About HUDini" then b = row.data end
+	end
 	H.ok(b, "the button is there")
-	H.eq(b.text, "About HUDini")
+	H.eq(b.buttonText, "Open")
 	H.eq(b.tooltip, "Read about HUDini, its author, credits, and available support information.")
 	b.click()
 	H.eq(w.env.HUDiniAbout:IsShown(), true, "open")
@@ -71,7 +69,7 @@ H.test("it opens in a fight: a plain window, nothing blocked; Esc and Close clos
 	H.eq(f:IsProtected(), false, "not protected")
 	H.eq(f:IsShown(), true, "open in the fight")
 	H.ok(Has(w.env.UISpecialFrames, "HUDiniAbout"), "Esc closes it")
-	w:Run(p["Close"], "OnClick")
+	w:Run(f.parts.close, "OnClick")
 	H.eq(f:IsShown(), false, "Close closes it")
 	ns.OpenAbout()
 	ns.OpenAbout()
@@ -152,9 +150,7 @@ H.test("the About window is solid, drags with the left button, and keeps its pla
 	local w, ns = AboutWorld({ version = "1.0.0" })
 	ns.OpenAbout()
 	local f = w.env.HUDiniAbout
-	H.eq(select(4, f:GetBackdropColor()), 1, "backdrop alpha")
-	H.eq(f.__h.backdrop.bgFile, "Interface\\Buttons\\WHITE8X8", "a solid fill, not the see-through dialog background")
-	H.eq(f.__h.backdrop.edgeFile, "Interface\\DialogFrame\\UI-DialogBox-Border", "the dialog border stays")
+	H.eq(f.solid.__h.flat[4], 1, "no page under it shows through")
 	H.eq(f:IsMovable(), true, "movable")
 	H.eq(f:IsClampedToScreen(), true, "clamped to the screen")
 	H.ok(#f.__h.drag == 1 and f.__h.drag[1] == "LeftButton", "the left button only")
@@ -268,7 +264,7 @@ H.test("a window too tall for the screen takes the next width until it fits", fu
 	H.eq(f:GetHeight(), 408, "and it fits in 452 - 40")
 	H.eq(p.shares:GetWidth(), 480, "the text follows the width")
 	H.eq(p.tagline:GetWidth(), 480)
-	H.eq(p.box:GetWidth(), 474)
+	H.eq(p.box:GetWidth(), 480)
 	H.eq(p.last:GetWidth(), 374)
 	H.eq(select(4, p.close:GetPoint()), -20, "Close keeps its place at the right")
 

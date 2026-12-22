@@ -128,7 +128,7 @@ end
 
 H.test("your buff off shows left of your health bar", function()
 	local w, ns = World()
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	OwnBuffOff(ns, true)
 	H.eq(Names(LeftChain(w, bar)), "ownBuff")
 	NothingRight(w, bar)
@@ -138,7 +138,7 @@ end)
 
 H.test("No bait shows left of your health bar, and its words left of it", function()
 	local w, ns = World()
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	ns.ClassDB().buffSpells = {} -- the bait alone: no learned buff off
 	BarePole(w)
 	local chain = LeftChain(w, bar)
@@ -154,7 +154,7 @@ end)
 
 H.test("two or three missing: keep-up, your buff, then No bait, growing left", function()
 	local w, ns = World()
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	OwnBuffOff(ns, true)
 	BarePole(w)
 	H.eq(Names(LeftChain(w, bar)), "ownBuff,bait", "out of a fight")
@@ -179,21 +179,31 @@ H.test("two or three missing: keep-up, your buff, then No bait, growing left", f
 	NothingRight(w, bar)
 end)
 
-H.test("target needs your buff shows left of the target's health bar", function()
+-- The icons right of the target's plate.
+local function RightOf(w, bar)
+	local list = {}
+	for _, f in ipairs(w.frames) do
+		local point, to, rel = Point(f)
+		if f.tex and f.edge and f:IsShown() and to == bar and point == "LEFT" and rel == "RIGHT" then list[#list + 1] = f end
+	end
+	return list
+end
+
+H.test("target needs your buff shows right of the target's plate", function()
 	local w, ns = World()
-	local bar = ns.GetBar("targethealth")
+	local bar = ns.RightDock()
 	w.hasTarget = true
 	w:fire("PLAYER_TARGET_CHANGED")
-	H.eq(Names(LeftChain(w, bar)), "ownBuff", "the Arcane Intellect icon")
-	NothingRight(w, bar)
+	H.eq(Names(RightOf(w, bar)), "ownBuff", "the Arcane Intellect icon")
+	H.eq(#LeftChain(w, bar), 0, "none between the plates")
 end)
 
 H.test("the test mode samples take the same places", function()
 	local w, ns = World()
 	ns.ShowAlertSamples(true)
-	local chain = LeftChain(w, ns.GetBar("health"))
+	local chain = LeftChain(w, ns.LeftDock())
 	H.eq(Names(chain), "keepUp,ownBuff,item,bait", "four samples left of your health bar")
 	H.eq(rawget(chain[4], "isBait"), true, "No bait last")
-	H.eq(#LeftChain(w, ns.GetBar("targethealth")), 1, "the target's buff sample")
-	NothingRight(w, ns.GetBar("health"))
+	H.eq(#RightOf(w, ns.RightDock()), 1, "the target's buff sample")
+	NothingRight(w, ns.LeftDock())
 end)

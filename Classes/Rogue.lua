@@ -1,7 +1,7 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Rogue
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 
 	Levels and IDs: the WoW Forever beta spell data (talentsforever.com
 	export, build 1.60.1.70755, 2026-11-10), rank 1 (TICK-0176). The cap is

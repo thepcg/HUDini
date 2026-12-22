@@ -1,7 +1,7 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Warrior
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 
 	Levels and times are WoW Forever's (TICK-0179): seemeta.com and
 	warcrafttavern.com Forever pages, 2026-11-21. The spell IDs are Forever
@@ -18,7 +18,7 @@ ns.RegisterClass("WARRIOR", {
 	-- Defensive Stance; no Forever source says so. The outline asks the
 	-- game (C_Spell.IsSpellUsable) and uses the first one you can cast now.
 	interrupt = { "Pummel", "Shield Bash", "Concussion Blow" },
-	-- Level 1. Three minutes on Forever: under five, so Auras.lua never
+	-- Level 1. Three minutes on Forever: under five, so Auras/ never
 	-- learns it as a buff to reapply. Not Shield Block: keepUp counts as on
 	-- while any one of it is, so a tank's block would hide a missing shout.
 	keepUp    = { "Battle Shout" },

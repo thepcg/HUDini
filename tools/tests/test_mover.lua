@@ -1,7 +1,7 @@
--- Mover.lua (TICK-0004): with the window mover off, HUDini touches no window.
+-- Extras/Windows.lua (TICK-0004): with the window mover off, HUDini touches no window.
 -- Ported from the TICK-0004 scratch test.
 
--- A world with Mover.lua loaded and three windows, one of them protected.
+-- A world with Extras/Windows.lua loaded and three windows, one of them protected.
 local function MoverWorld(on)
 	local w = H.world()
 	w.env.HUDiniDB = { moveWindows = on }
@@ -9,7 +9,7 @@ local function MoverWorld(on)
 	w:Frame("SpellBookFrame", nil, { protected = true })
 	w:Frame("GameMenuFrame")
 	w.env.UIPanelWindows = { CharacterFrame = {}, SpellBookFrame = {} }
-	w:load("Modules.lua", "Mover.lua")
+	w:load("Core/Hooks.lua", "Core/Modules.lua", "Extras/Windows.lua")
 	return w
 end
 
@@ -311,7 +311,7 @@ H.test("a window whose hooks fail part way is still seen, and hooked once", func
 		return HookScript(self, what, fn)
 	end
 	w.env.UIPanelWindows = { BrokenFrame = {} }
-	w:load("Modules.lua", "Mover.lua")
+	w:load("Core/Hooks.lua", "Core/Modules.lua", "Extras/Windows.lua")
 	w:fire("PLAYER_LOGIN")
 	H.eq(#f.__h.hooks.OnMouseDown, 1, "OnMouseDown went in")
 	w:fire("ADDON_LOADED")
@@ -375,7 +375,7 @@ H.test("a window whose hooks fail before any goes in is tried again", function()
 		return SetClampedToScreen(self, on)
 	end
 	w.env.UIPanelWindows = { ClampFrame = {} }
-	w:load("Modules.lua", "Mover.lua")
+	w:load("Core/Hooks.lua", "Core/Modules.lua", "Extras/Windows.lua")
 	w:fire("PLAYER_LOGIN")
 	H.eq(f.__h.hooks.OnMouseDown, nil, "the first try put no hook in")
 	w:fire("ADDON_LOADED")

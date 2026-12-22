@@ -28,7 +28,7 @@ return {
 	globals = {
 		"HUDiniDB",                                         -- saved variables (.toc)
 		"SLASH_HUDINI1", "SLASH_HUDINI2", "SLASH_HUDINIRELOAD1", "SlashCmdList",
-		"ClickCastFrames",                                  -- Clique's shared table, filled in Clicks.lua
+		"ClickCastFrames",                                  -- Clique's shared table, filled in Bars/Clicks.lua
 		"HUDini_OnAddonCompartmentClick", "HUDini_OnAddonCompartmentEnter", -- the .toc's
 		"HUDini_OnAddonCompartmentLeave",                   -- AddonCompartmentFunc fields
 	},
@@ -68,13 +68,15 @@ return {
 		"UnitHealthMax", "UnitIsBossMob", "UnitIsConnected", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsPlayer",
 		"UnitIsPVP", "UnitIsPVPFreeForAll", "C_Texture",
 		"UnitIsTapDenied", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax", "UnitPowerType",
-		"UnitReaction", "UnitXP", "UnitXPMax",
+		"UnitReaction", "UnitXP", "UnitXPMax", "UnitHealthPercent", "UnitInRange", "IsInRaid", "C_CurveUtil",
+		"GetPetActionInfo", "GetPetActionCooldown", "NUM_PET_ACTION_SLOTS",
 
 		-- Objects, mixins and libraries
 		"AnchorUtil", "ColorPickerFrame", "Enum", "EventRegistry", "GameTooltip", "Item", "LibStub",
 		"MinimalSliderWithSteppersMixin", "Settings", "SettingsPanel",
 
 		-- Blizzard frames HUDini hides or moves
+		"HideUIPanel", "IsMouseButtonDown", "strtrim",
 		"BagsBar", "MicroMenu", "MicroMenuContainer", "Minimap", "UIPanelWindows", "UIParent",
 		-- Action Bar 1, for its end art (TICK-0084): MainActionBar in 12.x
 		-- live (MainActionBar.xml:29), MainMenuBar before.
@@ -90,7 +92,7 @@ return {
 	-- open, so their dead locals go in the first branch after it merges;
 	-- then delete these lines.
 	files = {
-		["Core.lua"] = { ignore = { "211/ceil", "211/IsSecret", "431/pending" } },
-		["FeedGains.lua"] = { ignore = { "231/name" } },
+		["Core/Commands.lua"] = { ignore = { "431/pending" } },
+		["Feed/Gains.lua"] = { ignore = { "231/name" } },
 	},
 }

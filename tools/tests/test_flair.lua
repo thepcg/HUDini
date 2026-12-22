@@ -60,11 +60,11 @@ H.test("every Text(\"key\") with a whole key in the addon's files has a level 0 
 	local ns = w:loadAddon()
 	local used = 0
 	-- Only files that bind the lookup (local Text = ns.Text, or call
-	-- ns.Text directly). Alerts.lua has its own local Text, which is not it.
+	-- ns.Text directly). Alerts/ has its own local Text, which is not it.
 	for _, rel in ipairs(H.tocFiles()) do
 		local src = H.readFile(rel)
 		local pattern = src:find("local Text = ns.Text", 1, true)
-			and "Text%(\"([^\"]+)\"[,)]" or "ns%.Text%(\"([^\"]+)\"[,)]"
+			and "%f[%w]Text%(\"([^\"]+)\"[,)]" or "ns%.Text%(\"([^\"]+)\"[,)]"
 		for key in src:gmatch(pattern) do
 			used = used + 1
 			H.ok(ns.TEXT[0][key] ~= nil, rel .. ": " .. key)

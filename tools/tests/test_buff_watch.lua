@@ -120,11 +120,11 @@ local function World(opts)
 	ns.ClassDB().auraSpellIDs = { ["Lightning Shield"] = { [324] = true } }
 	local hud = ns.HUDini
 	w.hud = hud
-	hud.spells = { { spellID = 324, slot = 1, auraNames = { "Lightning Shield" } } }
+	hud.spells = { { spellID = 324, slot = 1, row = 0, col = 0, auraNames = { "Lightning Shield" } } }
 	hud:GetIcon(1):Show()
 	hud:Show()
 	hud.body:Show()
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	bar:ClearAllPoints()
 	bar:SetPoint("BOTTOMLEFT", hud, "TOPLEFT", 50, -40)
 	bar:SetSize(200, 30)
@@ -238,7 +238,7 @@ H.test("Lightning Shield: one watch on its read ID, set up out of a fight, invis
 	H.eq(box.layout.elementHeight, 30, "the bar's height")
 	local clip = ClipOf(w, box)
 	H.eq(clip:IsShown(), false, "out of a fight: no icon")
-	H.eq(clip:GetParent(), ns.GetBar("health"), "a child of the health bar")
+	H.eq(clip:GetParent(), ns.LeftDock(), "a child of the health bar")
 end)
 
 H.test("off in a fight: the icon shows; on: it is cut away; after the fight: gone", function()
@@ -275,7 +275,7 @@ end)
 H.test("the bar moves out of a fight: the watch moves with it", function()
 	local w, ns = World()
 	ns.UpdateBuffMissing()
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	bar:ClearAllPoints()
 	bar:SetPoint("BOTTOMLEFT", ns.HUDini, "TOPLEFT", 10, -60)
 	bar:SetSize(200, 20)
@@ -760,7 +760,7 @@ end)
 H.test("three armors learned, one on your bars: it owns the group's one watch", function()
 	local w, ns = World()
 	ThreeArmors(w, ns)
-	ns.HUDini.spells = { { spellID = 7302, slot = 1, auraNames = { "Ice Armor", "Frost Armor", "Mage Armor" } } }
+	ns.HUDini.spells = { { spellID = 7302, slot = 1, row = 0, col = 0, auraNames = { "Ice Armor", "Frost Armor", "Mage Armor" } } }
 	ns.UpdateBuffMissing()
 	H.eq(#w.boxes, 1, "one container")
 	H.ok(Report(ns):find("Watch 1: Ice Armor,", 1, true), "the bar's armor")
@@ -831,7 +831,7 @@ end)
 H.test("a map one way only, the narrow buff first: it covers the wide one", function()
 	local w, ns = World()
 	OneWay(w, ns)
-	ns.HUDini.spells = { { spellID = 20154, slot = 1, auraNames = { "Seal of Righteousness" } } }
+	ns.HUDini.spells = { { spellID = 20154, slot = 1, row = 0, col = 0, auraNames = { "Seal of Righteousness" } } }
 	ns.UpdateBuffMissing()
 	H.eq(#w.boxes, 1, "Lightning Shield off means Seal off: one watch")
 	H.ok(Report(ns):find("Watch 1: Seal of Righteousness,", 1, true), "the bar's buff owns it")
@@ -913,7 +913,7 @@ H.test("two buffs: a watch each, the grid's first, each on its own spot", functi
 	local _, artB = ClipOf(w, w.boxes[2])
 	H.eq(select(4, artA:GetPoint(1)), 50 - 3 - 30, "the first on the first spot")
 	H.eq(select(4, artB:GetPoint(1)), 50 - 3 - 30 - 33, "the second one icon and gap further left")
-	H.ok(a:GetFrameLevel() > ns.GetBar("health"):GetFrameLevel() + 3, "above the alerts' own icons")
+	H.ok(a:GetFrameLevel() > ns.LeftDock():GetFrameLevel() + 3, "above the alerts' own icons")
 end)
 
 -- A keep-up buff (Ice Barrier) and your own buff (Lightning Shield), each
@@ -935,7 +935,7 @@ H.test("keep-up and own buff both off at the fight start: one icon each, the ale
 	ns.UpdateIconAuras()
 	ns.UpdateBuffMissing()
 	H.eq(#w.boxes, 2, "two watches")
-	H.ok(w.boxes[1].ids[11426], "the keep-up list first (Alerts.lua's order)")
+	H.ok(w.boxes[1].ids[11426], "the keep-up list first (the order of the left icons)")
 	H.ok(w.boxes[2].ids[324], "then your own buff")
 	ns.ClassDB().buffSpells["Lightning Shield"] = 3600 -- an hour long: its icon shows out of a fight
 	ns.UpdateBuffMissing()
@@ -1436,7 +1436,7 @@ local function Druid(w, ns)
 	w.known = { [THORNS] = true, [TRAVEL] = true, [BEAR] = true }
 	ns.ClassDB().buffSpells = { ["Thorns"] = true }
 	ns.ClassDB().auraSpellIDs = { ["Thorns"] = { [THORNS] = true } }
-	ns.HUDini.spells = { { spellID = THORNS, slot = 1, auraNames = { "Thorns" } } }
+	ns.HUDini.spells = { { spellID = THORNS, slot = 1, row = 0, col = 0, auraNames = { "Thorns" } } }
 	local file = { formQuiet = { "Travel Form" }, formQuietSound = { "Bear Form" } }
 	local default = ns.ClassDefault
 	ns.ClassDefault = function(key)
@@ -1826,4 +1826,24 @@ H.test("a combat buff pick of Mana Shield: no shield watch, the combat buff warn
 	H.eq(ns.KeepUpHasShield(), true, "the combat buff list names a shield")
 	w.env.HUDiniDB.warnKeepUp = false
 	H.eq(ns.KeepUpHasShield(), false, "the combat buff reminder off: the shield's own again")
+end)
+
+H.test("the fight ends as a buff runs out: the game's sound only, no second one from HUDini", function()
+	local w, ns = World()
+	w.known = { [324] = true, [52127] = true }
+	local db = w.env.HUDiniDB
+	db.warnOwnBuff, db.warnKeepUp = false, true
+	ns.ClassDB().keepUpSound = true
+	ns.ClassDB().auraSpellIDs = { ["Lightning Shield"] = { [324] = true }, ["Water Shield"] = { [52127] = true } }
+	KeepUpList(w, ns, { "Lightning Shield", "Water Shield" })
+	On(w, 52127)
+	ns.UpdateIconAuras()
+	ns.UpdateBuffMissing()
+	StartFight(w)
+	H.eq(ns.GameSounds(ns.KEEP_UP_KEY), true, "the game's to sound")
+	-- The last half second: HUDini counts it off already, the game does not.
+	-- The combat flag is still on in the fight's last event.
+	w.time = w.auras[52127].expirationTime - 0.3
+	w:fire("PLAYER_REGEN_ENABLED")
+	H.eq(#w.played, 0, "HUDini is silent")
 end)

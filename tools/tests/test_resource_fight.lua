@@ -112,7 +112,7 @@ local function World(setup)
 		w.containers[#w.containers + 1] = f
 		return f
 	end
-	-- The resource bar's container (Auras.lua makes the icons' own).
+	-- The resource bar's container (Auras/ makes the icons' own).
 	function w:box()
 		for _, f in ipairs(self.containers) do
 			if f.seen.slotKey == "resource" then return f end
@@ -532,7 +532,7 @@ H.test("resource in a fight: other stacks picked while your auras are hidden wai
 	H.eq(f.seen.enabled, false, "and off")
 end)
 
-H.test("resource in a fight: an ID Auras.lua keeps later joins the slot", function()
+H.test("resource in a fight: an ID HUDini keeps later joins the slot", function()
 	local w, ns = World()
 	local f = w:box()
 	w:fire("UNIT_AURA", "player")
@@ -736,7 +736,7 @@ end)
 
 -- The Options tooltip asks ns.ResourceIsLightning (TICK-0231): it gives the
 -- same answer as the bar's art, each time. The test keeps the first one
--- defined, Bars.lua's (it loads before Options.lua), so a copy defined
+-- defined, Bars/'s (it loads before Options/), so a copy defined
 -- later cannot hide a wrong answer from it.
 H.test("lightning: ns.ResourceIsLightning agrees with the bar's art", function()
 	local w, ns = World(function(w2)
@@ -817,7 +817,8 @@ H.test("lightning: a new width moves the strips", function()
 	Named(w)
 	local bar = Shield(w, ns, 3)
 	ns.HUDini:Layout()
-	ns.LayoutBars(0, 400, 0)
+	w.env.HUDiniDB.plateWidth = 414
+	ns.HUDini:Layout()
 	local _, _, _, x = bar.art.strips[2]:GetPoint(1)
 	H.eq(x, math.floor(400 / 3 + 0.5), "strip 2 at a third of the new width")
 end)

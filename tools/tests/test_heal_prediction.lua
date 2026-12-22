@@ -135,11 +135,13 @@ H.test("both health bars get four parts, a clip frame and two glows, on by defau
 		H.ok(p.overShield:GetParent() == p.glows and p.overHealAbsorb:GetParent() == p.glows,
 			key .. ": the glows are in the glows frame, not clipped")
 		-- The heal absorb eats into the fill: it fills leftward.
-		H.eq(p.healAbsorb:GetReverseFill(), true, key .. ": the heal absorb fills leftward")
+		-- The target's bar is mirrored, and so are its parts.
+		local mirrored = key == "targethealth"
+		H.eq(p.healAbsorb:GetReverseFill(), not mirrored, key .. ": the heal absorb fills back into it")
 		for _, part in ipairs({ "myHeal", "otherHeal", "shield" }) do
-			H.eq(p[part]:GetReverseFill(), false, key .. ": " .. part .. " fills rightward")
+			H.eq(p[part]:GetReverseFill(), mirrored, key .. ": " .. part .. " fills as the health does")
 		end
-		H.eq(bar:GetReverseFill(), false, key .. ": the health fill runs rightward")
+		H.eq(bar:GetReverseFill(), mirrored, key .. ": the health fill")
 	end
 	H.eq(#w.calcs, 2, "one calculator per unit")
 	H.ok(w.calcs[1] ~= w.calcs[2], "not shared")
@@ -176,7 +178,8 @@ H.test("the chain: heals start at the fill's end, the heal absorb ends there", f
 			local a1, to1, r1 = p[part]:GetPoint(1)
 			local a2, to2, r2 = p[part]:GetPoint(2)
 			H.eq(p[part]:GetNumPoints(), 2, key .. ": " .. part .. " points")
-			H.eq(a1 .. r1 .. a2 .. r2, "TOPLEFTTOPRIGHTBOTTOMLEFTBOTTOMRIGHT", key .. ": " .. part .. " left end")
+			H.eq(a1 .. r1 .. a2 .. r2, key == "health" and "TOPLEFTTOPRIGHTBOTTOMLEFTBOTTOMRIGHT"
+				or "TOPRIGHTTOPLEFTBOTTOMRIGHTBOTTOMLEFT", key .. ": " .. part .. " left end")
 			H.ok(to1 == tex and to2 == tex, key .. ": " .. part .. " on the fill before it")
 		end
 		From("myHeal", bar)
@@ -185,7 +188,8 @@ H.test("the chain: heals start at the fill's end, the heal absorb ends there", f
 		local tex = bar:GetStatusBarTexture()
 		local a1, to1, r1 = p.healAbsorb:GetPoint(1)
 		local a2, to2, r2 = p.healAbsorb:GetPoint(2)
-		H.eq(a1 .. r1 .. a2 .. r2, "TOPRIGHTTOPRIGHTBOTTOMRIGHTBOTTOMRIGHT", key .. ": heal absorb right end")
+		H.eq(a1 .. r1 .. a2 .. r2, key == "health" and "TOPRIGHTTOPRIGHTBOTTOMRIGHTBOTTOMRIGHT"
+			or "TOPLEFTTOPLEFTBOTTOMLEFTBOTTOMLEFT", key .. ": heal absorb right end")
 		H.ok(to1 == tex and to2 == tex, key .. ": heal absorb on the health fill's end")
 		-- A new bar texture puts the chain back.
 		p.myHeal:ClearAllPoints()
@@ -389,14 +393,15 @@ H.test("turned on in a fight: made when the fight ends", function()
 end)
 
 H.test("each part is as wide as its health bar, and follows it", function()
-	local _, ns = World()
+	local w, ns = World()
 	local bar, p = ns.GetBar("health"), P(ns, "health")
 	H.ok((bar:GetWidth() or 0) > 0, "the bar has a width")
 	for _, part in ipairs({ "myHeal", "otherHeal", "shield", "healAbsorb" }) do
 		H.eq(p[part]:GetWidth(), bar:GetWidth(), part .. " width when made")
 	end
 	-- A new HUD width: the layout sizes the bar, and the parts with it.
-	ns.LayoutBars(0, 300, 0)
+	w.env.HUDiniDB.plateWidth = 314
+	ns.HUDini:Layout()
 	for _, part in ipairs({ "myHeal", "otherHeal", "shield", "healAbsorb" }) do
 		H.eq(p[part]:GetWidth(), 300, part .. " width after a new layout")
 	end
@@ -406,10 +411,10 @@ H.test("each part is as wide as its health bar, and follows it", function()
 	end
 end)
 
-H.test("Bars.lua reads no absorb or heal amount itself", function()
-	local src = H.readFile("Bars.lua")
+H.test("Bars/ reads no absorb or heal amount itself", function()
+	local src = H.readFile("Bars/HealPrediction.lua")
 	for _, name in ipairs({ "UnitGetTotalAbsorbs", "UnitGetIncomingHeals", "UnitGetTotalHealAbsorbs" }) do
-		H.ok(not src:find(name .. "(", 1, true), "Bars.lua calls " .. name)
+		H.ok(not src:find(name .. "(", 1, true), "Bars/ calls " .. name)
 	end
 end)
 

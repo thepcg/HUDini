@@ -192,7 +192,7 @@ H.test("a look with no loot line still gets its line", function()
 end)
 
 -- Feed off: its lines go (and lootLines is wiped, which only frees memory:
--- a line table is never used again, Feed.lua F.Line). Asked inside the
+-- a line table is never used again, Feed/Feed.lua F.Line). Asked inside the
 -- 5 s window, so the window does not answer.
 H.test("a loot line gone with the feed takes no look", function()
 	local w = LookWorld(nil)

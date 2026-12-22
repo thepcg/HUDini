@@ -1,5 +1,5 @@
 -- Buffs where only one of a group can be on (a Mage's armors, a Warlock's
--- Demon Skin and Demon Armor). Auras.lua learns each one you cast, so
+-- Demon Skin and Demon Armor). Auras/ learns each one you cast, so
 -- without the class file's auraMap the one you are not wearing is always
 -- missing, and the HUD never hides.
 

@@ -1,4 +1,4 @@
--- XP.lua, and the session key in Util.lua, when the game hides an answer
+-- Bars/XP.lua, and the session key in Util.lua, when the game hides an answer
 -- (TICK-0112). Each test first runs the value that WOULD change the bar,
 -- plain, and checks that it does. Then it flags that same value secret and
 -- checks that the bar does what it does for no answer, and throws nothing.
@@ -37,6 +37,7 @@ local function World(xp, max, rested, atLogin)
 	env.GetXPExhaustion = function() return w.rested() end
 	if atLogin then w.secret[atLogin] = true end
 	local ns = w:loadAddon()
+	env.HUDiniDB.xpHeight = 16 -- a line high enough for its words
 	if atLogin then w.secret[atLogin] = nil end
 	function w:Set(x, m, r)
 		if x ~= nil then self.xp = Stub(x) end

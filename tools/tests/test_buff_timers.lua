@@ -1,7 +1,7 @@
--- Buff timers (TICK-0275; Classes.lua,
--- DebuffWatch.lua, Options.lua). A Paladin: Seal of Righteousness is
+-- Buff timers (TICK-0275; Spells/,
+-- Timers/DebuffWatch.lua, Options/). A Paladin: Seal of Righteousness is
 -- 20154 in the class file, 20287 the rank known now (GetSpellInfo), and
--- 21084 the ID Auras.lua read from the buff. w.buffs[name]: a buff on you
+-- 21084 the ID Auras/ read from the buff. w.buffs[name]: a buff on you
 -- (what the plain read finds out of a fight). w.hide: auras hidden. The
 -- fake AuraContainer is the one test_debuff_watch.lua uses: protected,
 -- and its button refuses HUDini in a fight.

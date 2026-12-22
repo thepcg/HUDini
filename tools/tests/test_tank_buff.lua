@@ -3,7 +3,7 @@
 -- Righteous Fury, has Seal of Fury on and no Righteous Fury gets its icon
 -- left of the health bar. Another seal: no icon. A "Your class" row turns it
 -- off (ns.SetTankBuff). A fight hides your auras, so what HUDini last saw,
--- or a cast it saw, counts (Auras.lua BuffState, OnCast).
+-- or a cast it saw, counts (Auras/BuffState.lua BuffState, OnCast).
 
 local Classes = assert(loadstring(H.readFile("tools/tests/classes_fixture.lua")))()
 
@@ -239,7 +239,7 @@ end)
 
 H.test("tank: in a fight its icon sits left of the health bar", function()
 	local w, ns = World()
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	On(w, "Seal of Fury", 30)
 	StartFight(w)
 	H.eq(Shows(ns), true, "the icon")
@@ -252,7 +252,7 @@ end)
 H.test("tank: test mode puts the samples in order: keep-up, tank buff, your buff", function()
 	local w, ns = World()
 	ns.ShowAlertSamples(true)
-	local bar = ns.GetBar("health")
+	local bar = ns.LeftDock()
 	local keepUp, tank = ns.leftIcons.keepUp, Icon(ns)
 	H.ok(keepUp:IsShown() and tank:IsShown(), "both samples show")
 	local _, to = keepUp:GetPoint(1)
@@ -280,7 +280,7 @@ H.test("tank: the health bar off, or hidden: no icon", function()
 	w.env.HUDiniDB.showHealth = false
 	H.eq(Shows(ns), false, "the health bar turned off: no icon")
 	w.env.HUDiniDB.showHealth = true
-	ns.GetBar("health"):Hide()
+	ns.LeftDock():Hide()
 	H.eq(Shows(ns), false, "the health bar hidden: no icon")
 end)
 

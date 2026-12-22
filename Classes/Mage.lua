@@ -1,7 +1,7 @@
 --[[--------------------------------------------------------------------------
 	HUDini - Mage
 
-	Data only. See Classes.lua for what each field means.
+	Data only. See Spells/Names.lua for what each field means.
 ----------------------------------------------------------------------------]]
 
 local ADDON, ns = ...
@@ -10,7 +10,7 @@ local ADDON, ns = ...
 -- each counts as on while any other of its group is. Without that, the
 -- armor you are not wearing is always "missing", and the HUD never hides.
 -- Arcane Intellect and Arcane Brilliance are paired for every class in
--- Classes.lua.
+-- Spells/.
 local GROUPS = {
 	{ "Frost Armor", "Ice Armor", "Mage Armor" },
 	{ "Amplify Magic", "Dampen Magic" },
@@ -38,7 +38,7 @@ ns.RegisterClass("MAGE", {
 	-- shows. Ice Barrier is a Frost talent at 40 (1 min, 30 sec cooldown);
 	-- Mana Shield (20) is every other Mage's, so a Mage of 20 to 39 and a
 	-- Fire or Arcane Mage see Mana Shield. Arcane Intellect and your armor
-	-- are learned buffs (Auras.lua), not this list: one of them up would
+	-- are learned buffs (Auras/), not this list: one of them up would
 	-- hide the icon for the other.
 	-- Its own list and row since TICK-0260 (DK's model): your combat buff
 	-- pick (keepUp, Arcane Intellect for DK) no longer takes the shield
@@ -47,7 +47,7 @@ ns.RegisterClass("MAGE", {
 	shield    = { "Ice Barrier", "Mana Shield" },
 	-- Tracked from the start (TICK-0204, DK's ask), not only after HUDini
 	-- sees them on you: Arcane Intellect (1, 1 hour; Arcane Brilliance
-	-- counts too, Classes.lua) and your armor (Frost Armor 1, Ice Armor 30,
+	-- counts too, Spells/) and your armor (Frost Armor 1, Ice Armor 30,
 	-- Mage Armor 34; 30 min). Each goes in when you know it. The armors are
 	-- a group (auraMap): one on counts for all, so you choose which to
 	-- wear. With none on, the icon is the armor on your bars, else the

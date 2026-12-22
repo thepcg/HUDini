@@ -1,7 +1,7 @@
 -- Quiet error voice (TICK-0133, D-028; one box per line TICK-0247): each of
 -- seven voice lines has its own setting. On, that line's files are muted one
 -- by one; off unmutes them. No game setting changes, so nothing is left to
--- put back. An old muteErrorVoice moves to the lines it muted (Core.lua
+-- put back. An old muteErrorVoice moves to the lines it muted (Core/Settings.lua
 -- migration step 1).
 
 -- A world that records each mute, and fails on any game setting change.
@@ -149,7 +149,7 @@ H.test("a skyborne elf's lines are in their lists", function()
 	end
 end)
 
--- Core.lua migration step 1 (schema 3 to 4).
+-- Core/Settings.lua migration step 1 (schema 3 to 4).
 H.test("migration: the old box on turns on the three lines it muted", function()
 	local w, ns, db = World({ muteErrorVoice = true, barHeight = 12 })
 	H.eq(db.schema, ns.FIRST_SCHEMA + #ns.migrations, "schema number")

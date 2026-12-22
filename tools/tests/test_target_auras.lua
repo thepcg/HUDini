@@ -1,4 +1,4 @@
--- The target's aura rows (TargetDebuffs.lua): your debuffs on the target
+-- The target's aura rows (Auras/AuraRows.lua): your debuffs on the target
 -- (TICK-0103) and the target's buffs (TICK-0118). The game's own
 -- AuraContainer draws each row: HUDini makes it once, gives it its filter
 -- ("HARMFUL|PLAYER", "HELPFUL"), the unit "target" and the icons' parts,
@@ -11,6 +11,13 @@
 -- w.noContainer: CreateFrame("AuraContainer") throws, as on a client
 -- without the frame type. w.noGroups: it makes a frame with no
 -- AddAuraGroup. w.noGroupLayout: it has no SetAuraGroupLayout.
+-- The numbers a cooldown draws, as the game gives them.
+function H.FrameMethods:GetCountdownFontString()
+	local h = self.__h
+	h.countdown = h.countdown or h.world:Frame(nil, self, { kind = "text" })
+	return h.countdown
+end
+
 local function World(setup)
 	local w = H.world()
 	local env = w.env
@@ -84,7 +91,7 @@ H.test("on by default: one row, your debuffs only, on the target", function()
 	local w, ns = World()
 	H.eq(w.env.HUDiniDB.showTargetDebuffs, true, "on by default")
 	H.eq(ns.GetModule("targetdebuffs").enabled, true, "the module is on")
-	H.eq(#w.containers, 3, "three containers: your debuffs, the target's buffs, then the debuffs on you")
+	H.eq(#w.containers, 4, "your debuffs, the target's buffs, the debuffs on you, your pet's auras")
 	local row = ns.TargetDebuffRow()
 	H.eq(row, w.containers[1], "the test hook gives it")
 	local seen = row.seen
@@ -93,7 +100,7 @@ H.test("on by default: one row, your debuffs only, on the target", function()
 	H.eq(w.loaded[1], "Blizzard_AuraContainer", "the game's addon is loaded first")
 	H.eq(seen.groups, 1, "one group")
 	H.eq(seen.filter, "HARMFUL|PLAYER", "harmful auras you cast")
-	H.eq(seen.opts.maxFrameCount, 8, "up to 8 icons")
+	H.eq(seen.opts.maxFrameCount, 5, "as many as fit")
 	H.eq(type(seen.opts.initializeFrame), "function", "HUDini dresses each icon")
 	H.eq(seen.groupWhileOn, false, "switched off before the group goes in")
 	H.eq(seen.preview, false, "no Edit Mode samples")
@@ -111,20 +118,21 @@ H.test("a new target: the row reads it again", function()
 	H.eq(Count(seen, "SetUnit"), 1, "the unit is set once: it is always \"target\"")
 end)
 
-H.test("placed above the top left of the HUD, growing right", function()
+H.test("placed in the foot of the target's plate, growing left from its outer end", function()
 	local w, ns = World()
 	local row = ns.TargetDebuffRow()
+	local plate = ns.Bars.spots.target
 	local p, to, rp, x, y = row:GetPoint(1)
-	H.eq(p, "BOTTOMLEFT", "its bottom left")
-	H.eq(to, ns.HUDini.mover, "on the box that covers the whole HUD")
-	H.eq(rp, "TOPLEFT", "at the HUD's top left")
-	H.eq(x, 1, "x")
-	H.eq(y, 3, "a gap above")
+	H.eq(p, "BOTTOMRIGHT", "its bottom right")
+	H.eq(to, ns.HUDini, "on the anchor, never on the plate")
+	H.eq(rp, "TOPLEFT", "from the HUD's top left")
+	H.ok(x > plate.x + plate.width - 10 and x < plate.x + plate.width, "just inside the plate's right edge")
+	H.ok(y > plate.y and y < plate.y + 10, "at its foot")
 	H.eq(row:GetNumPoints(), 1, "one point")
-	H.eq(row.seen.anchor, "BOTTOMLEFT", "icons start at the bottom left")
-	H.eq(row.seen.growth[1], "RIGHT", "and grow right")
+	H.eq(row.seen.anchor, "BOTTOMRIGHT", "icons start at the bottom right")
+	H.eq(row.seen.growth[1], "LEFT", "and grow left")
 	H.eq(row.seen.growth[2], "UP", "then up")
-	H.eq(row.seen.line, 8 * (30 + 3), "a line holds 8 icons of the health bar's height")
+	H.eq(row.seen.line, ns.PlateInner(), "a line is as wide as the plate's inside")
 	-- A new layout places it again, not twice.
 	ns.HUDini:Layout()
 	H.eq(row:GetNumPoints(), 1, "still one point after a layout")
@@ -142,14 +150,13 @@ H.test("each icon gets an icon texture, a time and a stack text, the health bar'
 	H.ok(b.got.count, "a stack text")
 	H.eq(b.got.count:GetParent(), b, "the stack text is a child of the icon")
 	H.eq(next(b.got.countOpts), nil, "no formatter: it would get a secret count")
-	H.eq(b:GetWidth(), 30, "the health bar's height")
+	H.eq(b:GetHeight(), ns.Bars.FOOT, "as high as the foot")
+	H.eq(b:GetWidth(), ns.Bars.AURA_SLOT, "the picture and its time")
 	H.eq(b:IsMouseClickEnabled(), false, "takes no clicks")
 	H.eq(b:IsMouseMotionEnabled(), true, "takes mouse-over, for the game's tooltip")
-	-- A new health bar height sizes the icon again.
-	w.env.HUDiniDB.healthHeight = 24
-	ns.HUDini:Layout()
-	H.eq(b:GetWidth(), 24, "resized with the health bar")
-	H.eq(row.seen.line, 8 * (24 + 3), "the line too")
+	local _, to, side = b.got.cooldown:GetCountdownFontString():GetPoint(1)
+	H.eq(to, b.got.icon, "the time hangs on the picture")
+	H.eq(side, "RIGHT", "beside it, so the number never covers it")
 end)
 
 -- The game's tooltip for each icon (TICK-0121): the icon's own OnEnter
@@ -197,14 +204,14 @@ H.test("an icon that throws while dressed gives no error", function()
 	rawset(b, "CreateTexture", function() error("forbidden") end)
 	local ok, err = pcall(ns.TargetDebuffRow().seen.opts.initializeFrame, b)
 	H.eq(ok, true, "no error from the game's row: " .. tostring(err))
-	H.eq(b:GetWidth(), 30, "the parts before the throw are still set")
+	H.eq(b:GetWidth(), ns.Bars.AURA_SLOT, "the parts before the throw are still set")
 end)
 
 H.test("an icon with no setters gives no error", function()
 	local w, ns = World()
 	local b = w:Frame(nil, w.env.UIParent) -- no SetIcon, no SetDurationCooldown, no SetApplicationCount
 	ns.TargetDebuffRow().seen.opts.initializeFrame(b)
-	H.eq(b:GetWidth(), 30, "it is still sized")
+	H.eq(b:GetWidth(), ns.Bars.AURA_SLOT, "it is still sized")
 end)
 
 H.test("a client without the frame type: no error, no row, and debug says why", function()
@@ -250,7 +257,7 @@ H.test("made once: off and on again keeps the same row", function()
 	H.eq(row.seen.updates or 0, updates, "off: a new target asks nothing")
 	w.env.HUDiniDB.showTargetDebuffs = true
 	ns.UpdateModules()
-	H.eq(#w.containers, 3, "still three containers")
+	H.eq(#w.containers, 4, "no new container")
 	H.eq(row.seen.groups, 1, "still one group")
 	H.eq(row.seen.enabled, true, "on again")
 	H.eq(row:IsShown(), true, "shown again")
@@ -266,7 +273,7 @@ end)
 
 H.test("turned on in a fight: built after it, nothing blocked", function()
 	local w, ns = World(function(w)
-		w.env.HUDiniDB = { showTargetDebuffs = false, showTargetBuffs = false, showPlayerDebuffs = false }
+		w.env.HUDiniDB = { showTargetDebuffs = false, showTargetBuffs = false, showPlayerDebuffs = false, showPetAuras = false }
 	end)
 	H.eq(ns.TargetDebuffRow(), nil, "not built while off")
 	w.combat = true
@@ -288,9 +295,9 @@ H.test("a layout or an off in a fight moves nothing until it ends", function()
 	local w, ns = World()
 	local row = ns.TargetDebuffRow()
 	w.combat = true
-	w.env.HUDiniDB.healthHeight = 20
+	w.env.HUDiniDB.plateWidth = 240
 	ns.HUDini:Layout()
-	H.eq(row.seen.line, 8 * (30 + 3), "not placed again in a fight")
+	H.eq(row.seen.line, 196 - 14, "not placed again in a fight")
 	w.env.HUDiniDB.showTargetDebuffs = false
 	ns.UpdateModules()
 	H.eq(row.seen.enabled, false, "switched off in a fight: that works")
@@ -300,41 +307,13 @@ H.test("a layout or an off in a fight moves nothing until it ends", function()
 	H.eq(row.seen.enabled, true, "on again in the same fight")
 	w.combat = false
 	w:fire("PLAYER_REGEN_ENABLED")
-	H.eq(row.seen.line, 8 * (20 + 3), "placed when the fight ends")
+	H.eq(row.seen.line, 240 - 14, "placed when the fight ends")
 	H.eq(row:IsShown(), true, "shown")
 end)
 
 --------------------------------------------------------------------------------
 -- The target's buffs (TICK-0118, D-026)
 --------------------------------------------------------------------------------
-
--- The row's y above the HUD's top left: its line, bottom up.
-local function Y(row)
-	local _, _, _, _, y = row:GetPoint(1)
-	return y
-end
-
--- How the game lays out a row (AnchorUtil.ApplyFlowLayout, AnchorUtil.lua
--- :602-747; CustomAuraContainer.lua:790-801): with no padding, a row with
--- icons is one icon cell high (its elementHeight), and a row with none is
--- 1 high. row.seen.icons: the icons the game shows in it now.
-local function Height(row)
-	local seen = row.seen
-	local layout = seen.layout or seen.opts.layout
-	if (seen.icons or 0) == 0 then return 1 end
-	return layout.elementHeight
-end
-
--- Where the bottom of the row's icons is, above the HUD's top left, as
--- the game's anchors put it: the HUD, or the top of the row it sits on.
-local function Bottom(ns, row)
-	local p, to, rp, _, y = row:GetPoint(1)
-	H.eq(row:GetNumPoints(), 1, "one point")
-	H.eq(p, "BOTTOMLEFT", "its bottom left")
-	H.eq(rp, "TOPLEFT", "on a top left")
-	if to == ns.HUDini.mover then return y end
-	return Bottom(ns, to) + Height(to) + y
-end
 
 H.test("the target's buffs: on by default, every buff, on the target", function()
 	local w, ns = World()
@@ -348,7 +327,7 @@ H.test("the target's buffs: on by default, every buff, on the target", function(
 	H.eq(seen.parent, ns.HUDini, "a child of the HUD's anchor, which never hides")
 	H.eq(seen.groups, 1, "one group")
 	H.eq(seen.filter, "HELPFUL", "every helpful aura, not only yours")
-	H.eq(seen.opts.maxFrameCount, 8, "up to 8 icons")
+	H.eq(seen.opts.maxFrameCount, 10, "as many as fit")
 	H.eq(seen.groupWhileOn, false, "switched off before the group goes in")
 	H.eq(seen.preview, false, "no Edit Mode samples")
 	H.eq(seen.unit, "target", "on the target")
@@ -366,122 +345,29 @@ H.test("the target's buffs: a new target, the row reads it again", function()
 	H.eq(Count(seen, "SetUnit"), 1, "the unit is set once")
 end)
 
-H.test("the target's buffs sit one line above your debuffs, and drop down when that row is off", function()
-	local w, ns = World()
-	local db = w.env.HUDiniDB
-	local buffs, debuffs = ns.TargetBuffRow(), ns.TargetDebuffRow()
-	debuffs.seen.icons = 2
-	H.eq(Bottom(ns, debuffs), 3, "your debuffs: the first line")
-	H.eq(Bottom(ns, buffs), 3 + 30 + 3, "the buffs: one icon and a gap higher")
-	local _, to, _, x = buffs:GetPoint(1)
-	H.eq(to, debuffs, "on the top of your debuffs, so the game's sizes move it")
-	H.eq(x, 0, "at its left")
-	H.eq(buffs.seen.growth[1], "RIGHT", "grows right")
-	H.eq(buffs.seen.line, 8 * (30 + 3), "a line holds 8 icons")
-	-- A new health bar height moves the line.
-	db.healthHeight = 24
-	ns.HUDini:Layout()
-	H.eq(Bottom(ns, buffs), 3 + 24 + 3, "the line follows the icon size")
-	db.healthHeight = 30
-	ns.HUDini:Layout()
-	-- Your debuffs off: the buffs take the first line.
-	db.showTargetDebuffs = false
-	ns.UpdateModules()
-	H.eq(Bottom(ns, buffs), 3, "debuffs off: the buffs drop to the first line")
-	H.eq(select(2, buffs:GetPoint(1)), ns.HUDini.mover, "on the HUD")
-	db.showTargetDebuffs = true
-	ns.UpdateModules()
-	H.eq(Bottom(ns, buffs), 3 + 30 + 3, "debuffs on again: the buffs go back up")
-	H.eq(Bottom(ns, debuffs), 3, "and the debuffs keep the first line")
-	-- The buffs off move nothing below them.
-	db.showTargetBuffs = false
-	ns.UpdateModules()
-	H.eq(buffs:IsShown(), false, "buffs off: hidden")
-	H.eq(buffs.seen.enabled, false, "and switched off")
+H.test("the target's buffs stand over its plate, two lines at most", function()
+	local _, ns = World()
+	local plate = ns.Bars.spots.target
+	local row = ns.TargetBuffRow()
+	local p, to, _, x, y = row:GetPoint(1)
+	H.eq(p, "BOTTOMRIGHT", "its bottom right")
+	H.eq(to, ns.HUDini, "on the anchor")
+	H.ok(y > plate.y + plate.height, "over the plate")
+	H.eq(x, (select(4, ns.TargetDebuffRow():GetPoint(1))), "its right end over your debuffs' right end")
+	H.eq(row.seen.opts.maxFrameCount, 2 * ns.TargetDebuffRow().seen.opts.maxFrameCount, "two lines")
 end)
 
-H.test("the target's buffs: your debuffs turned off in a fight move the row after it", function()
+H.test("your debuffs turned off: the buffs keep their place", function()
 	local w, ns = World()
-	local db = w.env.HUDiniDB
 	local buffs = ns.TargetBuffRow()
-	w.combat = true
-	db.showTargetDebuffs = false
-	ns.UpdateModules()
-	H.eq(select(2, buffs:GetPoint(1)), ns.TargetDebuffRow(), "nothing moves in a fight")
-	H.eq(buffs.seen.enabled, true, "the buffs stay on")
-	w.combat = false
-	w:fire("PLAYER_REGEN_ENABLED")
-	H.eq(Y(buffs), 3, "placed on the first line when the fight ends")
-	H.eq(buffs:GetNumPoints(), 1, "one point")
-	H.eq(ns.TargetDebuffRow():IsShown(), false, "the debuff row, off in the fight, is hidden when it ends")
-	H.eq(ns.TargetDebuffRow().seen.enabled, false, "and stays switched off")
-end)
-
--- TICK-0124: no debuff of yours on the target leaves no empty line under
--- its buffs.
-H.test("the buffs sit right above the HUD when your debuff row is empty, and move with it", function()
-	local w, ns = World()
-	local buffs, debuffs = ns.TargetBuffRow(), ns.TargetDebuffRow()
-	-- On and empty: no line.
-	debuffs.seen.icons = 0
-	H.eq(Bottom(ns, buffs), 3, "empty: the buffs sit a gap above the HUD")
-	-- On with icons: the buffs move up one line. The game's layout does it,
-	-- in a fight too: HUDini places nothing again.
-	w.combat = true
-	debuffs.seen.icons = 1
-	H.eq(Bottom(ns, buffs), 3 + 30 + 3, "a debuff: the buffs one icon and a gap higher")
-	debuffs.seen.icons = 8
-	H.eq(Bottom(ns, buffs), 3 + 30 + 3, "a full row: the same")
-	debuffs.seen.icons = 0
-	H.eq(Bottom(ns, buffs), 3, "the debuff ends: back down")
-	w.combat = false
-	w:fire("PLAYER_REGEN_ENABLED")
-	-- The game gets the cell height again at each new icon size.
-	w.env.HUDiniDB.healthHeight = 20
-	ns.HUDini:Layout()
-	for _, row in ipairs({ debuffs, buffs }) do
-		H.eq(row.seen.layoutKey, row == buffs and "buffs" or "mine", "its own group")
-		H.eq(row.seen.layout.elementHeight, 20 + 3 + 1, "an icon, a gap and the empty 1")
-		H.eq(row.seen.layout.elementSpacing, 3, "the gap between icons")
-	end
-	debuffs.seen.icons = 3
-	H.eq(Bottom(ns, buffs), 3 + 20 + 3, "a smaller icon: a smaller line")
-	-- Off: as empty, and on the HUD.
+	local plate = ns.Bars.spots.target
+	local over = select(5, buffs:GetPoint(1)) - plate.y - plate.height
 	w.env.HUDiniDB.showTargetDebuffs = false
 	ns.UpdateModules()
-	H.eq(Bottom(ns, buffs), 3, "off: the buffs sit a gap above the HUD")
-end)
-
-H.test("a client with no SetAuraGroupLayout gets the cell height when the group goes in", function()
-	local _, ns = World(function(w) w.noGroupLayout = true end)
-	local buffs, debuffs = ns.TargetBuffRow(), ns.TargetDebuffRow()
-	debuffs.seen.icons = 0
-	H.eq(Bottom(ns, buffs), 3, "empty: right above the HUD")
-	debuffs.seen.icons = 1
-	H.eq(Bottom(ns, buffs), 3 + 30 + 3, "a debuff: one line up")
-end)
-
-H.test("a row the game will not let sit on another takes a fixed line, as before", function()
-	local w, ns = World(function(w)
-		local make = w.env.CreateFrame
-		w.env.CreateFrame = function(...)
-			local f = make(...)
-			if select(1, ...) == "AuraContainer" then
-				local set = f.SetPoint
-				rawset(f, "SetPoint", function(self, p, to, ...)
-					if to and to.seen then error("anchor family") end
-					return set(self, p, to, ...)
-				end)
-			end
-			return f
-		end
-	end)
-	local buffs = ns.TargetBuffRow()
-	local _, to, _, x, y = buffs:GetPoint(1)
-	H.eq(buffs:GetNumPoints(), 1, "one point")
-	H.eq(to, ns.HUDini.mover, "on the HUD")
-	H.eq(x, 1, "x")
-	H.eq(y, 3 + 30 + 3, "one line up")
+	ns.HUDini:Layout()
+	plate = ns.Bars.spots.target
+	H.eq(select(5, buffs:GetPoint(1)) - plate.y - plate.height, over, "over the plate as before")
+	H.eq(buffs.seen.enabled, true, "and on")
 end)
 
 H.test("both rows off in a fight: both hidden when it ends, and on again they show", function()
@@ -510,7 +396,6 @@ H.test("both rows off in a fight: both hidden when it ends, and on again they sh
 	w:fire("PLAYER_REGEN_ENABLED")
 	H.eq(buffs:IsShown(), true, "on at the end of the fight: shown")
 	H.eq(buffs.seen.enabled, true, "and switched on")
-	H.eq(Y(buffs), 3, "on the first line: the debuff row is off")
 end)
 
 H.test("the target's buffs: each icon gets its parts, and a throw gives no error", function()
@@ -520,12 +405,10 @@ H.test("the target's buffs: each icon gets its parts, and a throw gives no error
 	row.seen.opts.initializeFrame(b)
 	H.ok(b.got.icon, "an icon texture"); H.ok(b.got.cooldown, "a Cooldown"); H.ok(b.got.count, "a stack text")
 	H.eq(next(b.got.countOpts), nil, "no formatter: it would get a secret count")
-	H.eq(b:GetWidth(), 30, "the health bar's height")
+	H.eq(b:GetHeight(), ns.Bars.FOOT, "as high as the foot")
+	H.eq(b:GetWidth(), ns.Bars.AURA_SLOT, "the picture and its time")
 	H.eq(b:IsMouseClickEnabled(), false, "takes no clicks")
 	H.eq(b:IsMouseMotionEnabled(), true, "takes mouse-over, for the game's tooltip")
-	w.env.HUDiniDB.healthHeight = 24
-	ns.HUDini:Layout()
-	H.eq(b:GetWidth(), 24, "resized with the health bar")
 	local bad = Icon(w)
 	rawset(bad, "CreateTexture", function() error("forbidden") end)
 	local ok, err = pcall(row.seen.opts.initializeFrame, bad)
@@ -563,7 +446,7 @@ H.test("the target's buffs: made once, off and on again keeps the same row", fun
 	H.eq(row.seen.updates or 0, updates, "off: a new target asks nothing")
 	w.env.HUDiniDB.showTargetBuffs = true
 	ns.UpdateModules()
-	H.eq(#w.containers, 3, "no new container")
+	H.eq(#w.containers, 4, "no new container")
 	H.eq(row.seen.groups, 1, "still one group")
 	H.eq(row.seen.enabled, true, "on again")
 	H.eq(row:IsShown(), true, "shown again")
@@ -593,7 +476,7 @@ H.test("the target's buffs: turned on in a fight, built after it, nothing blocke
 	H.eq(row.seen.filter, "HELPFUL")
 	H.eq(row.seen.enabled, true, "switched on")
 	H.eq(row:IsShown(), true, "shown")
-	H.eq(select(2, row:GetPoint(1)), ns.TargetDebuffRow(), "placed on your debuffs")
+	H.eq(select(2, row:GetPoint(1)), ns.HUDini, "placed")
 end)
 
 H.test("the target's buffs: off in a fight switches off at once, the hide waits", function()
@@ -615,7 +498,7 @@ end)
 
 H.test("reads no aura: the game's row does it", function()
 	-- Strip comments first: only code counts.
-	local src = H.readFile("TargetDebuffs.lua")
+	local src = H.readFile("Auras/AuraRows.lua")
 	src = src:gsub("%-%-%[%[.-%]%]", ""):gsub("%-%-[^\n]*", "")
 	for _, api in ipairs({ "C_UnitAuras", "UnitAura", "UnitDebuff", "UnitBuff", "AuraUtil",
 			"GetAuraData", "ForEachAura", "UNIT_AURA" }) do
@@ -713,7 +596,7 @@ H.test("UnitExists that throws or answers a secret counts as no target, with no 
 	w.env.UnitExists = function(unit)
 		for level = 2, 4 do
 			local info = debug.getinfo(level, "S")
-			if info and info.source == "@TargetDebuffs.lua" then error("blocked") end
+			if info and info.source == "@Auras/AuraRows.lua" then error("blocked") end
 		end
 		return plain(unit)
 	end

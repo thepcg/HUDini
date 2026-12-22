@@ -167,7 +167,7 @@ H.test("a new target's cast plays again", function()
 	local w, ns = World()
 	ns.SetClassAlertSound("soundInterrupt", "voiceKick")
 	w.hasTarget = true
-	-- As Bars.lua: on a new target the cast bar refreshes the new caster's
+	-- As Bars/: on a new target the cast bar refreshes the new caster's
 	-- cast with no "ended" first (here, the harness gives no cast to read).
 	ns.UpdateCastBars = function() ns.OnTargetCast(false) end
 	ns.OnTargetCast(false)
