@@ -1,6 +1,6 @@
 --[[--------------------------------------------------------------------------
-	HUDini - Bag upgrade numbers (TICK-0145, D-034) and stat marker
-	(TICK-0152, D-037)
+	HUDini - Bag marks: upgrade numbers (TICK-0145, D-034), the stat
+	marker (TICK-0152, D-037), and the sell marks (DK, 2026-12-18)
 
 	A green "+N" on an item in your bags whose item level is N above what
 	you wear in that slot. A gold "+" in the bottom left corner when the
@@ -48,25 +48,81 @@
 	bottom left, both inside the quality border. The stack count is at the
 	bottom right; the game's upgrade arrow and junk coin are at the top left.
 
-	Taint: HUDini only hooks (hooksecurefunc, HookScript) and reads. Its
-	numbers are its own FontStrings, kept in its own table, never as fields
-	on the game's buttons.
+	The sell marks (DK, 2026-12-18): a thin edge just inside the icon of
+	gear you may want to sell to a vendor, for a look over your bags.
+	- Common gear (bagSellCommon, on by default): white (common quality)
+	  armor and weapons. Copper edge.
+	- Soulbound gear you do not need (bagSellBound, on by default): armor
+	  or a weapon of any quality, bound to you alone (not bind on equip
+	  before it is worn, not bound to your account, not warbound), when
+	  your class cannot use it, when it is armor of a type your class does
+	  not wear (lighter than B.MyArmorType, Classic Era rules with plate
+	  or mail from level 40, and lighter than what you wear there), or when it is no upgrade: no higher item level than what you
+	  wear in that slot (the lower of two) and no gain in the game's stat
+	  compare there (the stat marker's sum). A bow, gun, crossbow, wand or
+	  thrown weapon compares only with the ranged slot (18), and gets no
+	  such mark when that slot is empty or missing. A compare the game gives no
+	  answer for counts as no gain, so the item level decides; a secret, a
+	  required level above yours, or a slot the game will not show gives no
+	  mark. Muted rose edge. An item that is both shows this one.
+	- Neither marks a shirt, a tabard, a cosmetic item, an item with no
+	  vendor price, an item in one of your equipment sets, or a profession
+	  tool (B.ToolSkill: a mining pick, a blacksmith hammer, a skinning
+	  knife, a fishing pole...) while you have its profession. Without the
+	  profession the tool is marked like any other gear, but only when the
+	  game's profession list can be trusted (B.MyProfessions).
+	The delete button (DK, 2026-12-18; bagDeleteGray, shown by default):
+	"Delete lowest value item", by the bag window that holds your
+	backpack. One click deletes the bag slot of gray
+	(poor) items worth least: sell price times the stack, so a 20c gray
+	bracer goes before 20 eyes at 4c (80c). A gray item with no sell price
+	is worth least and goes first (pm, D-060). On a tie the smaller stack
+	goes first, then the lowest bag and slot. Bags 0-5 only; never a quest
+	item, never a locked slot, never while the cursor holds something or
+	waits for a spell's target or a repair, never in a fight (the button is
+	gray then, and with no gray items). No question first: DK asked for one
+	press. Its tooltip names the next item and its value, and the value of
+	all gray items in your bags. B.GraySlots, B.DeleteLowestGray. It sits
+	outside the window, left of its top left corner: the game stacks other
+	bag windows above it, and the bag bar is below it. It is one 26 px
+	square icon with no words on it (DK, 2026-12-18, TICK-0279): a trash
+	can behind a red no-sign (TICK-0281; Media/DeleteGray.tga, drawn by
+	tools/make_delete_icon.py), gray and dimmer while disabled. Its name,
+	"Delete lowest value item", is the first line of its tooltip.
 
-	It is a module (Modules.lua): on while showBagUpgrades is on (default
-	off). A module never on hooks nothing, has no events and made nothing.
-	A hook cannot be taken out, so once it was on, its hooks return at once
-	while it is off, and its numbers are hidden.
+	The sell mark edge is four textures of HUDini's own on the button, kept in its own
+	table, at OVERLAY sublevel 6: above the quality border, under the
+	numbers.
+
+	Taint: HUDini only hooks (hooksecurefunc, HookScript) and reads. Its
+	numbers and edges are its own FontStrings and textures, kept in its own
+	tables, never as fields on the game's buttons.
+
+	It is a module (Modules.lua): on while any of its four settings is on
+	(showBagUpgrades off by default; the two sell marks and the delete
+	button on). A module never
+	on hooks nothing, has no events and made nothing. A hook cannot be taken
+	out, so once it was on, its hooks return at once while it is off, and
+	its marks are hidden. A box turned off while another stays on paints the
+	open windows again (ns.ApplyBags, from HUDini:Apply).
 ----------------------------------------------------------------------------]]
 
 local ADDON, ns = ...
 
 local Plain = ns.Plain
+local Text = ns.Text
 
 local M = ns.NewModule("bags", {
-	label = "Bag upgrade numbers", -- locale: skip a debug name (/hud debug modules)
-	setting = "showBagUpgrades",
+	label = "Bag marks", -- locale: skip a debug name (/hud debug modules)
+	isOn = function()
+		local db = HUDiniDB
+		return db.showBagUpgrades or db.bagSellCommon or db.bagSellBound or db.bagDeleteGray
+	end,
 	defaults = {
 		showBagUpgrades = false, -- a green "+N" on bag items above what you wear (D-034)
+		bagSellCommon = true,    -- a copper edge on common (white) armor and weapons
+		bagSellBound = true,     -- a rose edge on soulbound gear you do not need
+		bagDeleteGray = true,    -- the button that deletes the gray item worth least
 	},
 })
 
@@ -294,36 +350,47 @@ function B.StatSum(stats)
 	if ok then return sum end
 end
 
+-- Each of these two gives the plain sum, or nil, and true as a second value
+-- when the game has no answer at all (no such call, or it gave nothing):
+-- not a secret and not an error.
 local function Stats(link)
 	local fn = C_Item and C_Item.GetItemStats or _G.GetItemStats
-	if not fn then return end
+	if not fn then return nil, true end
 	local ok, stats = pcall(fn, link)
-	if ok then return B.StatSum(stats) end
+	if ok then return B.StatSum(stats), stats == nil end
 end
 
 -- The game's stat compare: what you gain if new replaces old, summed.
 local function Delta(new, old)
 	local fn = C_Item and C_Item.GetItemStatDelta or _G.GetItemStatDelta
-	if not fn then return end
+	if not fn then return nil, true end
 	local ok, stats = pcall(fn, new, old)
-	if ok then return B.StatSum(stats) end
+	if ok then return B.StatSum(stats), stats == nil end
 end
 
 -- True when the game's stat compare of link against what you wear in one
 -- of the slots in fit sums above zero. Nil when any compare is unknown.
-local function Gain(link, fit)
+-- With byLevel (the sell mark), a compare the game has no answer for
+-- counts as no gain, so the item level alone decides; a secret or an error
+-- is still unknown.
+local function Known(byLevel, sum, none)
+	if sum == nil and byLevel and none then return 0 end
+	return sum
+end
+
+local function Gain(link, fit, byLevel)
 	local both = BothHands(link)
 	local gain = false
 	for _, f in ipairs(fit) do
 		local sum
-		if f.link then sum = Delta(link, f.link) else sum = Stats(link) end
+		if f.link then sum = Known(byLevel, Delta(link, f.link)) else sum = Known(byLevel, Stats(link)) end
 		if sum == nil then return nil end
 		if both and f.slot == 16 then
 			-- Both hands: what you hold in the off hand goes too.
 			local off = WornLink(17)
 			if off == nil then return nil end
 			if off then
-				local lost = Stats(off)
+				local lost = Known(byLevel, Stats(off))
 				if lost == nil then return nil end
 				sum = sum - lost
 			end
@@ -333,24 +400,30 @@ local function Gain(link, fit)
 	return gain
 end
 
--- The two markers for the item in bag, slot (its link): how many item
--- levels it is above what you wear for it (or nil), and true when the
--- game's stat compare with what you wear there sums above zero (or nil).
--- The cheap checks come first; the tooltip is built only for an item that
--- would show a marker.
-function B.Markers(bag, slot, link)
-	local equipLoc, classID, subClassID = Instant(link)
-	local slots = equipLoc and SLOTS[equipLoc]
-	if not slots then return end
-	if not B.ClassCanWear(equipLoc, classID, subClassID) then return end
+local function ItemInfo(link)
 	local Info = C_Item and C_Item.GetItemInfo or GetItemInfo
-	if Info then
-		local ok, _, _, _, _, minLevel = pcall(Info, link)
-		local myLevel = Plain(UnitLevel("player"))
-		minLevel = ok and Plain(minLevel)
-		if type(minLevel) == "number" and type(myLevel) == "number" and minLevel > myLevel then return end
-	end
+	if not Info then return end
+	return pcall(Info, link)
+end
 
+local function MyLevel()
+	local ok, level = pcall(UnitLevel, "player")
+	level = ok and Plain(level)
+	if type(level) == "number" then return level end
+end
+
+-- True when the item needs a level above yours.
+local function TooLow(link)
+	local ok, _, _, _, _, minLevel = ItemInfo(link)
+	local myLevel = MyLevel()
+	minLevel = ok and Plain(minLevel)
+	return type(minLevel) == "number" and type(myLevel) == "number" and minLevel > myLevel
+end
+
+-- The slots the item can go in, each with what you wear there (false:
+-- empty): { { slot = 16, link = ... }, ... }. Nil when the game will not
+-- show a link that decides it.
+local function Fit(equipLoc, slots)
 	local fitsOff = true
 	if slots[#slots] == 17 then
 		-- The off hand fits only beside a one-hand main hand, and for a
@@ -379,21 +452,42 @@ function B.Markers(bag, slot, link)
 			fit[#fit + 1] = { slot = at, link = worn }
 		end
 	end
-	if #fit == 0 then return end
+	return fit
+end
+
+-- The item's level minus the lower of what you wear in the slots of fit
+-- (0 or less: no higher). Nil when the game will not give a level.
+local function LevelsAbove(bag, slot, link, fit)
+	local level = ItemLevel(Location("CreateFromBagAndSlot", bag, slot), link)
+	if not level then return end
+	local worst
+	for _, f in ipairs(fit) do
+		local have = 0
+		if f.link then have = ItemLevel(Location("CreateFromEquipmentSlot", f.slot), f.link) end
+		if not have then return end -- the game will not say
+		if not worst or have < worst then worst = have end
+	end
+	if worst then return level - worst end
+end
+
+-- The two markers for the item in bag, slot (its link): how many item
+-- levels it is above what you wear for it (or nil), and true when the
+-- game's stat compare with what you wear there sums above zero (or nil).
+-- The cheap checks come first; the tooltip is built only for an item that
+-- would show a marker.
+function B.Markers(bag, slot, link)
+	local equipLoc, classID, subClassID = Instant(link)
+	local slots = equipLoc and SLOTS[equipLoc]
+	if not slots then return end
+	if not B.ClassCanWear(equipLoc, classID, subClassID) then return end
+	if TooLow(link) then return end
+	local fit = Fit(equipLoc, slots)
+	if not fit or #fit == 0 then return end
 
 	-- The number: item level above the lower of what you wear there.
 	local up
-	local level = ItemLevel(Location("CreateFromBagAndSlot", bag, slot), link)
-	if level then
-		local worst
-		for _, f in ipairs(fit) do
-			local have = 0
-			if f.link then have = ItemLevel(Location("CreateFromEquipmentSlot", f.slot), f.link) end
-			if not have then worst = nil break end -- the game will not say: no number
-			if not worst or have < worst then worst = have end
-		end
-		if worst and level > worst then up = level - worst end
-	end
+	local above = LevelsAbove(bag, slot, link, fit)
+	if above and above > 0 then up = above end
 	-- Armour lighter than what you wear there gets no number.
 	if up and ARMOR_SLOTS[equipLoc] then
 		local kind = ArmorType(link)
@@ -406,6 +500,411 @@ function B.Markers(bag, slot, link)
 	if not (up or gain) then return end
 	if not Wearable(bag, slot, link) then return end
 	return up, gain
+end
+
+--------------------------------------------------------------------------------
+-- Sell marks (see the top)
+--------------------------------------------------------------------------------
+
+local COMMON = 1   -- Enum.ItemQuality.Common: white
+local COSMETIC = 5 -- Enum.ItemArmorSubclass.Cosmetic
+local FISHING_POLE = 20 -- Enum.ItemWeaponSubclass.Fishingpole
+-- Account-wide bindings (Enum.ItemBind): to your account, to your
+-- Battle.net account (warbound), warbound until equipped. An alt can use
+-- them, so they are not soulbound here.
+local ACCOUNT_BIND = { [7] = true, [8] = true, [9] = true }
+
+-- Profession skill lines (the game's skillLine IDs) and their English
+-- names, for a client that gives only the name.
+local SKILL_NAME = {
+	[164] = "Blacksmithing", [186] = "Mining", [393] = "Skinning", [202] = "Engineering", -- locale: skip profession names the game gives
+	[356] = "Fishing", [171] = "Alchemy", -- locale: skip profession names the game gives
+}
+
+-- Profession tools: item ID -> the skill line it serves. The Classic Era
+-- tools, and the Forever hammers that the Blacksmithing data of a Forever
+-- addon names (285279-285281). Every fishing pole counts too (by its
+-- weapon subclass), and so does an item whose English name says it is one
+-- of these tools.
+B.TOOLS = {
+	[2901] = 186,   -- Mining Pick
+	[5956] = 164,   -- Blacksmith Hammer
+	[285279] = 164, -- Cracked Blacksmith Hammer
+	[285280] = 164, -- Mithril Blacksmith Hammer
+	[285281] = 164, -- Arcanite Blacksmith Hammer
+	[7005] = 393,   -- Skinning Knife
+	[12709] = 393,  -- Pip's Skinner
+	[6219] = 202,   -- Arclight Spanner
+	[10498] = 202,  -- Gyromatic Micro-Adjustor
+	[9149] = 171,   -- Philosopher's Stone
+}
+B.TOOL_NAMES = {
+	{ "Mining Pick", 186 }, { "Blacksmith Hammer", 164 }, { "Blacksmithing Hammer", 164 }, -- locale: skip item names the game gives
+	{ "Skinning Knife", 393 }, { "Arclight Spanner", 202 }, -- locale: skip item names the game gives
+	{ "Fishing Pole", 356 }, { "Fishing Rod", 356 }, -- locale: skip item names the game gives
+}
+
+-- The skill line a profession tool serves, or nil for any other item.
+function B.ToolSkill(link, classID, subClassID, name)
+	local id = tonumber(link:match("item:(%d+)"))
+	if id and B.TOOLS[id] then return B.TOOLS[id] end
+	if classID == WEAPON_CLASS and subClassID == FISHING_POLE then return 356 end
+	if type(name) == "string" then
+		for _, t in ipairs(B.TOOL_NAMES) do
+			if name:find(t[1], 1, true) then return t[2] end
+		end
+	end
+end
+
+-- The professions you have, as a set of skill line IDs and names. Nil when
+-- the game gives no list HUDini can trust: then no tool gets a mark, as a
+-- false "sell" on a tool you use is worse than none. GetProfessions is the
+-- retail list; the skills list (C_SkillInfo, the Forever client's, or the
+-- Classic Era globals) is the other. Both are read, as one of them may
+-- answer empty on Forever. A list counts only when it has at least one
+-- line, every line read plainly, and no folded header (a folded header
+-- hides its lines). The skills list gives names only, so it counts on an
+-- English client only (SKILL_NAME).
+function B.MyProfessions()
+	local have, trusted = {}, false
+	local function Add(name, skillLine)
+		name, skillLine = Plain(name), Plain(skillLine)
+		if type(name) == "string" then have[name] = true end
+		if type(skillLine) == "number" then have[skillLine] = true end
+		return type(name) == "string" or type(skillLine) == "number"
+	end
+	if GetProfessions and GetProfessionInfo then
+		local ok, a, b, c, d, e = pcall(GetProfessions)
+		if ok then
+			local lines, clean = 0, true
+			for _, index in pairs({ a, b, c, d, e }) do
+				if type(Plain(index)) == "number" then
+					lines = lines + 1
+					local okInfo, name, _, _, _, _, _, skillLine = pcall(GetProfessionInfo, index)
+					if not (okInfo and Add(name, skillLine)) then clean = false end
+				elseif index ~= nil then
+					clean = false -- a secret index
+				end
+			end
+			if lines > 0 and clean then trusted = true end
+		end
+	end
+	local english = true
+	if GetLocale then
+		local okL, locale = pcall(GetLocale)
+		locale = okL and Plain(locale)
+		english = type(locale) == "string" and locale:sub(1, 2) == "en"
+	end
+	-- One line of the skills list: its name, whether it is a header, and
+	-- whether that header is open. ok false when it cannot be read.
+	local S = C_SkillInfo
+	local count, line
+	if S and S.GetNumSkillLines and S.GetSkillLineInfo then
+		count = S.GetNumSkillLines
+		line = function(i)
+			local info = S.GetSkillLineInfo(i)
+			if type(info) ~= "table" then
+				error("no line") -- locale: skip an internal error, caught by pcall
+			end
+			return info.name, info.isHeader, info.isExpanded, info.skillLineID
+		end
+	elseif GetNumSkillLines and GetSkillLineInfo then
+		count = GetNumSkillLines
+		line = function(i)
+			local name, isHeader, isExpanded = GetSkillLineInfo(i)
+			return name, isHeader, isExpanded
+		end
+	end
+	if count then
+		local ok, n = pcall(count)
+		n = ok and Plain(n)
+		if type(n) == "number" and n > 0 then
+			local clean = true
+			for i = 1, n do
+				local okLine, name, isHeader, isExpanded, id = pcall(line, i)
+				isHeader, isExpanded = okLine and Plain(isHeader), okLine and Plain(isExpanded)
+				if not (okLine and Add(name, id)) then
+					clean = false
+				elseif isHeader == true and isExpanded == false then
+					clean = false -- a folded header hides its professions
+				end
+			end
+			if clean and english then trusted = true end
+		end
+	end
+	if trusted then return have end
+end
+
+-- True when you have the profession of that skill line. Nil when the game
+-- will not say.
+local function HasProfession(profs, skillLine)
+	if not profs then return nil end
+	return profs[skillLine] == true or profs[SKILL_NAME[skillLine]] == true
+end
+
+-- The table the game gives for a bag slot (C_Container.GetContainerItemInfo).
+local function SlotInfo(bag, slot)
+	local C = C_Container
+	if not (C and C.GetContainerItemInfo) then return end
+	local ok, info = pcall(C.GetContainerItemInfo, bag, slot)
+	if ok and type(info) == "table" then return info end
+end
+
+local function Field(info, key)
+	local ok, v = pcall(function() return info[key] end)
+	if ok then return Plain(v) end
+end
+
+-- False when the item in bag, slot is in none of your equipment sets; true
+-- when it is in one, or when the game will not say. A client with no
+-- equipment sets has none.
+local function InSet(bag, slot)
+	local C = C_Container
+	if not (C and C.GetContainerItemEquipmentSetInfo) then return false end
+	local ok, isInSet = pcall(C.GetContainerItemEquipmentSetInfo, bag, slot)
+	if not ok or ns.IsSecret(isInSet) then return true end
+	return Plain(isInSet) == true
+end
+
+-- True when the item in bag, slot is bound to you alone: soulbound, not
+-- bound to your account or warbound. Nil when the game will not say.
+local function Soulbound(info, bag, slot, bindType)
+	local bound = Field(info, "isBound")
+	if bound == nil and C_Item and C_Item.IsBound then
+		local location = Location("CreateFromBagAndSlot", bag, slot)
+		if location then
+			local ok, v = pcall(C_Item.IsBound, location)
+			bound = ok and Plain(v)
+		end
+	end
+	if type(bound) ~= "boolean" then return nil end
+	if not bound then return false end
+	bindType = Plain(bindType)
+	if ACCOUNT_BIND[bindType] then return false end
+	return true
+end
+
+-- The heaviest armour your class wears at your level: Classic Era rules,
+-- as on Forever (a warrior or paladin wears plate from level 40, a hunter
+-- or shaman mail; before that, one lighter). A level the game will not
+-- give counts as below 40, so a lighter type is not called wrong too soon.
+local LATE_ARMOR = { WARRIOR = true, PALADIN = true, HUNTER = true, SHAMAN = true }
+function B.MyArmorType()
+	local class = MyClass()
+	if not class then return end
+	local kind = CLASS_ARMOR[class]
+	local level = MyLevel()
+	if LATE_ARMOR[class] and not (level and level >= 40) then kind = kind - 1 end
+	return kind
+end
+
+local RANGED_KIND = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
+local RANGED_SLOT = 18 -- INVSLOT_RANGED, on a client that has it
+
+-- True when you do not need the soulbound gear in bag, slot: your class
+-- cannot use it, it is armour of a type your class does not wear (cloth on
+-- a warrior), or it is no upgrade: no higher item level than what you wear
+-- in its slot (the lower of two), and the game's stat compare with what you
+-- wear there sums to no gain. Nil when the game will not say, or the item
+-- needs a level above yours.
+function B.Unneeded(bag, slot, link, equipLoc, classID, subClassID)
+	if not B.ClassCanWear(equipLoc, classID, subClassID) then
+		return MyClass() ~= nil or nil
+	end
+	if classID == ARMOR_CLASS and ARMOR_SLOTS[equipLoc] then
+		-- Lighter than your class's type AND lighter than what you wear in
+		-- that slot. A player of 40 who still wears mail there, or nothing,
+		-- gets the compare below instead: the mail may be his best yet.
+		local kind, mine = ArmorType(link), B.MyArmorType()
+		if kind > 0 and mine and kind < mine then
+			local worn = WornLink(SLOTS[equipLoc][1])
+			if worn == nil then return nil end
+			if worn and kind < ArmorType(worn) then return true end
+		end
+	end
+	if TooLow(link) then return nil end
+	local fit
+	if RANGED_KIND[equipLoc] then
+		-- A bow, gun, crossbow, wand or thrown weapon compares only with
+		-- what you wear in the ranged slot: never with a melee weapon. A
+		-- client with no ranged slot, or nothing in it: no mark.
+		local worn = WornLink(RANGED_SLOT)
+		if not worn then return nil end
+		fit = { { slot = RANGED_SLOT, link = worn } }
+	else
+		local slots = SLOTS[equipLoc]
+		if not slots then return nil end
+		fit = Fit(equipLoc, slots)
+	end
+	if not fit or #fit == 0 then return nil end
+	local above = LevelsAbove(bag, slot, link, fit)
+	if above == nil then return nil end
+	if above > 0 then return false end
+	local gain = Gain(link, fit, true)
+	if gain == nil then return nil end
+	return not gain
+end
+
+-- The sell mark for the item in bag, slot (its link): "bound", "common" or
+-- nil. ctx is one table per paint: the professions are read once in it,
+-- and only when a tool is in the bags. The cheap checks come first; the
+-- item compare runs only for soulbound gear.
+function B.SellMark(bag, slot, link, ctx)
+	local db = HUDiniDB
+	if not db then return end
+	local wantCommon, wantBound = db.bagSellCommon == true, db.bagSellBound == true
+	if not (wantCommon or wantBound) then return end
+	local equipLoc, classID, subClassID = Instant(link)
+	if classID ~= ARMOR_CLASS and classID ~= WEAPON_CLASS then return end
+	if equipLoc == "INVTYPE_BODY" or equipLoc == "INVTYPE_TABARD" then return end
+	if classID == ARMOR_CLASS and subClassID == COSMETIC then return end
+	local info = SlotInfo(bag, slot)
+	if not info then return end
+	if Field(info, "hasNoValue") == true then return end
+	local ok, name, _, _, _, _, _, _, _, _, _, price, _, _, bindType = ItemInfo(link)
+	if not ok then return end
+	price = Plain(price)
+	if type(price) ~= "number" or price <= 0 then return end
+	if InSet(bag, slot) then return end
+	local tool = B.ToolSkill(link, classID, subClassID, Plain(name))
+	if tool then
+		ctx = ctx or {}
+		if ctx.profs == nil then ctx.profs = B.MyProfessions() or false end
+		local has = HasProfession(ctx.profs or nil, tool)
+		if has ~= false then return end -- yours to use, or the game will not say
+	end
+	if wantBound and Soulbound(info, bag, slot, bindType) and B.Unneeded(bag, slot, link, equipLoc, classID, subClassID) then
+		return "bound"
+	end
+	if wantCommon and Field(info, "quality") == COMMON then return "common" end
+end
+
+--------------------------------------------------------------------------------
+-- Delete the gray item worth least (see the top)
+--------------------------------------------------------------------------------
+
+local POOR = 0 -- Enum.ItemQuality.Poor: gray
+
+local function NumSlots(bag)
+	local C = C_Container
+	if not (C and C.GetContainerNumSlots) then return 0 end
+	local ok, n = pcall(C.GetContainerNumSlots, bag)
+	n = ok and Plain(n)
+	return type(n) == "number" and n or 0
+end
+
+-- True when a sorts before b: the lower value, then the smaller stack,
+-- then the lower bag, then the lower slot.
+local function Before(a, b)
+	if a.value ~= b.value then return a.value < b.value end
+	if a.count ~= b.count then return a.count < b.count end
+	if a.bag ~= b.bag then return a.bag < b.bag end
+	return a.slot < b.slot
+end
+
+local QUEST_CLASS = 12 -- Enum.ItemClass.Questitem
+
+-- True when the item in bag, slot (its ID) is a quest item: of the quest
+-- item class, or one the game ties to a quest. True too when the game will
+-- not say: a quest item is never deleted by a guess.
+local function QuestItem(bag, slot, id)
+	if type(id) ~= "number" then return true end
+	local _, classID = Instant(id)
+	if classID == nil or classID == QUEST_CLASS then return true end
+	local C = C_Container
+	if not (C and C.GetContainerItemQuestInfo) then return false end
+	local ok, q = pcall(C.GetContainerItemQuestInfo, bag, slot)
+	if not ok then return true end
+	if type(q) ~= "table" then return false end
+	local okRead, isQuest, questID = pcall(function() return q.isQuestItem, q.questID end)
+	if not okRead or ns.IsSecret(isQuest) or ns.IsSecret(questID) then return true end
+	return isQuest == true or type(questID) == "number"
+end
+
+-- Every gray item in your bags (0-5), with its value: the sell price times
+-- the stack. Gives the slot to delete next (nil when none), the value of
+-- every gray item HUDini can read, and how many slots hold one. The next
+-- one is the lowest value (Before breaks a tie). A slot that is locked
+-- (being moved, traded or sold), or whose quality, stack, lock or price
+-- the game will not give (not loaded yet, or secret), is never the next
+-- one; an unknown price is not counted. An item the game says has no
+-- value counts as worth 0, so it goes first (D-060). A quest item is not
+-- counted at all.
+function B.GraySlots()
+	local best, total, slots = nil, 0, 0
+	for bag = 0, LAST_BAG do
+		for slot = 1, NumSlots(bag) do
+			local info = SlotInfo(bag, slot)
+			local id = info and Field(info, "itemID")
+			if info and Field(info, "quality") == POOR and not QuestItem(bag, slot, id) then
+				slots = slots + 1
+				local count = Field(info, "stackCount")
+				local price
+				if Field(info, "hasNoValue") == true then
+					price = 0
+				elseif type(id) == "number" then
+					local ok, _, _, _, _, _, _, _, _, _, _, p = ItemInfo(id)
+					price = ok and Plain(p) or nil
+				end
+				if type(price) == "number" and type(count) == "number" and count > 0 then
+					local this = { bag = bag, slot = slot, itemID = id, count = count, value = price * count,
+						link = Field(info, "hyperlink") }
+					total = total + this.value
+					if Field(info, "isLocked") == false and (not best or Before(this, best)) then best = this end
+				end
+			end
+		end
+	end
+	return best, total, slots
+end
+
+local function Coins(n)
+	local F = ns.Feed
+	if F and F.Coins then return F.Coins(n, 0) end
+	return tostring(n)
+end
+B.Coins = Coins
+
+-- Delete the gray slot B.GraySlots gives, the way the game lets a click
+-- do it: pick it up, check the cursor holds that item, delete what the
+-- cursor holds, and check the cursor is empty after. Never in a fight,
+-- never while the cursor already holds something, and never while a spell
+-- waits for its target or the repair cursor is on: a pick-up then would
+-- cast the spell (an enchant) on the gray item, or repair it. Gives what
+-- it deleted, or nil.
+local function Waiting(fn)
+	if not fn then return false end
+	local ok, v = pcall(fn)
+	return not ok or ns.IsSecret(v) or v and true or false
+end
+
+function B.DeleteLowestGray()
+	if ns.InCombat() then return end
+	if Waiting(SpellIsTargeting) or Waiting(InRepairMode) then return end
+	local C = C_Container
+	if not (C and C.PickupContainerItem and GetCursorInfo and DeleteCursorItem) then return end
+	-- Anything on the cursor (an item, a spell, a macro): leave it be.
+	local okHeld, held = pcall(GetCursorInfo)
+	if not okHeld or held ~= nil then return end
+	local pick = B.GraySlots()
+	if not pick then return end
+	if not pcall(C.PickupContainerItem, pick.bag, pick.slot) then
+		if ClearCursor then pcall(ClearCursor) end
+		return
+	end
+	local ok, kind, id = pcall(GetCursorInfo)
+	if ok and Plain(kind) == "item" and Plain(id) == pick.itemID then
+		pcall(DeleteCursorItem)
+		-- Deleted only when the cursor is empty after it: the game may
+		-- refuse, or do nothing, with no error to catch.
+		local okAfter, after = pcall(GetCursorInfo)
+		if okAfter and after == nil then
+			ns.Say(Text("bags.deleteGray.done", pick.link or "?", pick.count, Coins(pick.value)))
+			return pick
+		end
+	end
+	-- Not the item HUDini meant: put it back.
+	if ClearCursor then pcall(ClearCursor) end
 end
 
 --------------------------------------------------------------------------------
@@ -454,15 +953,64 @@ local function Call(obj, method)
 	if ok then return Plain(v) end
 end
 
-local function PaintButton(button)
-	local up, gain
+-- The sell mark: a thin edge just inside the button, one color per kind.
+-- Calm colors that are no item quality's: copper for common gear (it sells
+-- for coppers), a muted rose for soulbound gear you do not need.
+local edges = setmetatable({}, { __mode = "k" }) -- the game's button -> HUDini's four edge textures
+B.SELL_COLOR = {
+	common = { 0.80, 0.52, 0.25, 0.9 },
+	bound = { 0.88, 0.32, 0.38, 0.9 },
+}
+local EDGE = 2 -- pixels
+
+local function Edge(button, make)
+	local e = edges[button]
+	if e or not make then return e end
+	e = {}
+	-- Sublevel 6: above the quality border, under the numbers (7).
+	local function Side(a, ax, ay, b, bx, by)
+		local t = button:CreateTexture(nil, "OVERLAY", nil, 6)
+		t:SetPoint(a, button, a, ax, ay)
+		t:SetPoint(b, button, b, bx, by)
+		e[#e + 1] = t
+		return t
+	end
+	Side("TOPLEFT", 1, -1, "TOPRIGHT", -1, -1):SetHeight(EDGE)
+	Side("BOTTOMLEFT", 1, 1, "BOTTOMRIGHT", -1, 1):SetHeight(EDGE)
+	Side("TOPLEFT", 1, -1, "BOTTOMLEFT", 1, 1):SetWidth(EDGE)
+	Side("TOPRIGHT", -1, -1, "BOTTOMRIGHT", -1, 1):SetWidth(EDGE)
+	edges[button] = e
+	return e
+end
+
+local function PutEdge(button, kind)
+	local e = Edge(button, kind ~= nil)
+	if not e then return end
+	local color = kind and B.SELL_COLOR[kind]
+	for _, t in ipairs(e) do
+		if color then
+			t:SetColorTexture(color[1], color[2], color[3], color[4])
+			t:Show()
+		else
+			t:Hide()
+		end
+	end
+end
+
+local function PaintButton(button, ctx)
+	local up, gain, sell
+	local db = HUDiniDB or {}
 	local bag, slot = Call(button, "GetBagID"), Call(button, "GetID")
 	if type(bag) == "number" and type(slot) == "number" and bag >= 0 and bag <= LAST_BAG then
 		local link = BagLink(bag, slot)
-		if link then up, gain = B.Markers(bag, slot, link) end
+		if link then
+			if db.showBagUpgrades then up, gain = B.Markers(bag, slot, link) end
+			sell = B.SellMark(bag, slot, link, ctx)
+		end
 	end
 	Put(button, NUMBER, up and ("+%d"):format(up) or nil)
 	Put(button, GAIN, gain and "+" or nil)
+	PutEdge(button, sell)
 end
 
 -- The item buttons a bag window shows now.
@@ -483,7 +1031,9 @@ end
 
 local function PaintWindow(window)
 	if not M.enabled then return end
-	for _, button in ipairs(Buttons(window)) do PaintButton(button) end
+	local ctx = {}
+	for _, button in ipairs(Buttons(window)) do PaintButton(button, ctx) end
+	if B.PlaceDeleteButton then B.PlaceDeleteButton() end
 end
 B.PaintWindow = PaintWindow
 
@@ -507,6 +1057,10 @@ local function Hook()
 				hooksecurefunc(window, "UpdateItems", PaintWindow)
 			end
 			window:HookScript("OnShow", PaintWindow)
+			-- A window that closes may leave the button to another one.
+			window:HookScript("OnHide", function()
+				if M.enabled and B.PlaceDeleteButton then B.PlaceDeleteButton() end
+			end)
 		end
 	end
 end
@@ -515,6 +1069,100 @@ local function PaintAll()
 	for _, window in ipairs(known) do
 		if window:IsShown() then PaintWindow(window) end
 	end
+end
+
+-- The delete button, outside the top left corner of the bag window that
+-- holds your backpack (the combined one, or the backpack's own window):
+-- the game stacks other bag windows above it, and the bag bar is below.
+-- One button, HUDini's own frame, moved to whichever of them is open.
+-- It is one square icon with no words on it (DK, 2026-12-18, TICK-0279):
+-- a trash can behind a red no-sign (TICK-0281), HUDini's own drawing
+-- (Media/DeleteGray.tga, made by tools/make_delete_icon.py). Its name is
+-- the tooltip's first line.
+local deleteButton
+local DELETE_ICON = "Interface\\AddOns\\" .. ADDON .. "\\Media\\DeleteGray"
+-- 26 px square: about the size of the small buttons on the game's bag
+-- windows, big enough to read the trash can and the slash.
+local DELETE_SIZE = 26
+
+local function ShowTip(self)
+	local pick, total = B.GraySlots()
+	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+	GameTooltip:SetText(Text("bags.deleteGray"))
+	if pick then
+		GameTooltip:AddLine(Text("bags.deleteGray.next", pick.link or "?", pick.count, Coins(pick.value)), 1, 1, 1, true)
+	else
+		GameTooltip:AddLine(Text("bags.deleteGray.none"), 1, 1, 1, true)
+	end
+	GameTooltip:AddLine(Text("bags.deleteGray.total", Coins(total)), 1, 1, 1, true)
+	if ns.InCombat() then GameTooltip:AddLine(Text("bags.deleteGray.fight"), 1, 0.3, 0.3, true) end
+	GameTooltip:Show()
+end
+
+-- Gray with no gray item to delete, or in a fight.
+function B.UpdateDeleteButton()
+	local b = deleteButton
+	if not b then return end
+	b:SetEnabled(B.GraySlots() ~= nil and not ns.InCombat())
+	if GameTooltip:IsOwned(b) then ShowTip(b) end
+end
+
+local function DeleteButton()
+	if deleteButton then return deleteButton end
+	local b = M:CreateFrame("Button", nil, UIParent)
+	b:SetSize(DELETE_SIZE, DELETE_SIZE)
+	-- Each state has its own copy of the icon, and the game draws the one
+	-- for the button's state. Pressed: darker and 1 px smaller. Disabled (no
+	-- gray item, or in a fight): gray (desaturated) and dimmer.
+	b:SetNormalTexture(DELETE_ICON)
+	b:SetPushedTexture(DELETE_ICON)
+	local pushed = b:GetPushedTexture()
+	pushed:SetVertexColor(0.75, 0.75, 0.75)
+	pushed:ClearAllPoints()
+	pushed:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+	pushed:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+	b:SetDisabledTexture(DELETE_ICON)
+	local disabled = b:GetDisabledTexture()
+	disabled:SetDesaturated(true)
+	disabled:SetVertexColor(0.65, 0.65, 0.65)
+	-- The round glow of HUDini's minimap button: the icon is round too.
+	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+	b:SetMotionScriptsWhileDisabled(true) -- its tooltip says why it is gray
+	b:SetScript("OnClick", function()
+		B.DeleteLowestGray()
+		B.UpdateDeleteButton()
+	end)
+	b:SetScript("OnEnter", ShowTip)
+	b:SetScript("OnLeave", function(self)
+		if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+	end)
+	b:Hide()
+	deleteButton = b
+	return b
+end
+B.DeleteButton = function() return deleteButton end
+
+-- The open window that holds your backpack, or nil.
+local function BackpackWindow()
+	local combined = _G.ContainerFrameCombinedBags
+	if combined and hooked[combined] and combined:IsShown() then return combined end
+	for _, window in ipairs(known) do
+		if window ~= combined and window:IsShown() and Call(window, "GetID") == 0 then return window end
+	end
+end
+
+function B.PlaceDeleteButton()
+	local host = M.enabled and HUDiniDB and HUDiniDB.bagDeleteGray and BackpackWindow()
+	if not host then
+		if deleteButton then deleteButton:Hide() end
+		return
+	end
+	local b = DeleteButton()
+	if b:GetParent() ~= host then b:SetParent(host) end
+	b:ClearAllPoints()
+	b:SetPoint("TOPRIGHT", host, "TOPLEFT", -2, -4)
+	b:Show()
+	B.UpdateDeleteButton()
 end
 
 local pending = false
@@ -527,7 +1175,20 @@ local function Soon()
 	end)
 end
 
-M:On({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED" }, Soon)
+M:On({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
+	"SKILL_LINES_CHANGED", "EQUIPMENT_SETS_CHANGED" }, Soon)
+
+-- The button grays in a fight and comes back after it.
+M:On({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }, function() B.UpdateDeleteButton() end)
+
+-- HUDini:Apply calls this after a setting changes: while the part stays on
+-- (another of its boxes is on), the open windows paint again.
+function ns.ApplyBags()
+	if M.enabled then
+		PaintAll()
+		B.PlaceDeleteButton()
+	end
+end
 
 function M:OnEnable()
 	pending = false
@@ -543,4 +1204,9 @@ function M:OnDisable()
 			fs:Hide()
 		end
 	end
+	for _, e in pairs(edges) do
+		for _, t in ipairs(e) do t:Hide() end
+	end
+	local b = B.DeleteButton()
+	if b then b:Hide() end
 end

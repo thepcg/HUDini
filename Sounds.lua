@@ -94,9 +94,10 @@ local GAME_SOUNDS = {
 local VOICES = {
 	"voiceBlocked", "voiceBuff", "voiceCombat", "voiceCurse", "voiceDisease",
 	"voiceDodge", "voiceEnrage", "voiceExecute", "voiceFadingSoon", "voiceGotem",
-	"voiceHealth", "voiceKick", "voiceMagic", "voiceMana", "voiceParried",
-	"voicePoison", "voicePurge", "voiceReady", "voiceSafe", "voiceShield",
-	"voiceShock", "voiceSilenced", "voiceStab", "voiceWarning",
+	"voiceHealth", "voiceInRange", "voiceKick", "voiceMagic", "voiceMana",
+	"voiceOutOfRange", "voiceParried", "voicePoison", "voicePurge", "voiceReady",
+	"voiceSafe", "voiceShield", "voiceShock", "voiceSilenced", "voiceStab",
+	"voiceWarning",
 }
 -- locale: end
 local VOICE_DIR = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Sounds\\" -- locale: skip a path

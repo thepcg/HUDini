@@ -1068,6 +1068,10 @@ local function ViewerSays(names)
 	end
 	return false
 end
+-- For your debuffs on the target (DebuffWatch.lua, TICK-0218): the viewers
+-- read those too ("HARMFUL|PLAYER" on the target, CooldownViewerItemData.lua
+-- GetUnitRelatedAuraInfo, wow-ui-source forever), by the same item fields.
+ns.ViewerSays = ViewerSays
 
 -- In a fight, for the buff-missing check: a short buff counts as missing
 -- only then (CountsNow). ns.InCombat() alone runs on past the fight's end:
@@ -1147,6 +1151,11 @@ end
 -- ns.BuffWatched with it (ns.KEEP_UP_KEY).
 local KEEP_UP = "keepUp"
 ns.KEEP_UP_KEY = KEEP_UP
+-- The shield list (TICK-0260): a second list of the same kind, on its own
+-- (a Mage's Ice Barrier and Mana Shield), so your combat buff pick never
+-- removes it. Its own key, so HUDini remembers it apart (ns.SHIELD_KEY).
+local SHIELD = "shield"
+ns.SHIELD_KEY = SHIELD
 
 -- The list by the client's names: a spell ID typed in by hand is looked up.
 local function KeepUpNames(list)
@@ -1164,6 +1173,27 @@ end
 function ns.KeepUpState(list)
 	if not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return nil end
 	return BuffState(KEEP_UP, KeepUpNames(list))
+end
+
+-- True when the combat buff reminder is on and its list names a spell of
+-- the shield list (a combat buff pick of Mana Shield): the combat buff
+-- then warns for it, and the shield gets no watch and no icon of its own.
+-- One rule for both (TICK-0260 review), so the game's watch icon and
+-- HUDini's icon never show the same buff twice.
+function ns.KeepUpHasShield()
+	if not (HUDiniDB and HUDiniDB.warnKeepUp) then return false end
+	local listed = {}
+	for _, name in ipairs(KeepUpNames(ns.ClassValue("keepUp"))) do listed[name] = true end
+	for _, name in ipairs(KeepUpNames(ns.ClassValue("shield"))) do
+		if listed[name] then return true end
+	end
+	return false
+end
+
+-- The same for the shield list (TICK-0260).
+function ns.ShieldState(list)
+	if not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return nil end
+	return BuffState(SHIELD, KeepUpNames(list))
 end
 
 -- The class file's formQuiet and formQuietSound (TICK-0197). In a formQuiet
@@ -1579,6 +1609,21 @@ local function WantedWatches()
 			end
 		end
 	end
+	-- The shield list (TICK-0260): its own watch, the same way as the
+	-- combat buff list. A shield that is a learned buff has its own watch.
+	if db.warnShield and not ns.KeepUpHasShield() then
+		local names = KeepUpNames(ns.ClassValue("shield"))
+		local iconID
+		for _, name in ipairs(names) do
+			if taken[name] then
+				iconID = nil
+				break
+			end
+			local id = ns.SpellID(name)
+			if not iconID and id and IsPlayerSpell and IsPlayerSpell(id) then iconID = id end
+		end
+		if iconID then Add(SHIELD, names, iconID, true) end
+	end
 	-- TICK-0197: a formQuiet form on you counts as the buff for the icon
 	-- (show), never for the sound (set). Not an inverse watch: it shows
 	-- while its buff is on.
@@ -1596,8 +1641,8 @@ local function WantedWatches()
 	return want, covered
 end
 
--- Alerts.lua's order (LEFT_ORDER): the keep-up list first, then your own
--- buffs; no more than this client can make.
+-- Alerts.lua's order (LEFT_ORDER): the keep-up list first, then the shield
+-- list (TICK-0260), then your own buffs; no more than this client can make.
 local function WatchOrder()
 	local found, covered = WantedWatches()
 	local want = {}
@@ -1608,7 +1653,12 @@ local function WatchOrder()
 		if wnt.key == NOT_IN_FIGHT then want[#want + 1] = wnt end
 	end
 	for _, wnt in ipairs(found) do
-		if wnt.key ~= KEEP_UP and wnt.key ~= NOT_IN_FIGHT and #want < watchMax then want[#want + 1] = wnt end
+		if wnt.key == SHIELD then want[#want + 1] = wnt end
+	end
+	for _, wnt in ipairs(found) do
+		if wnt.key ~= KEEP_UP and wnt.key ~= NOT_IN_FIGHT and wnt.key ~= SHIELD and #want < watchMax then
+			want[#want + 1] = wnt
+		end
 	end
 	while #want > watchMax do table.remove(want) end
 	-- Each watch's spot left of the bar (1 is by the bar). The not-in-fight
@@ -1911,6 +1961,7 @@ function ns.BuffWatchReport(out)
 	out("    Sound file " .. tostring(file))
 	for i, w in ipairs(watches) do
 		local key = w.key == KEEP_UP and "combat buff list"
+			or w.key == SHIELD and "shield list"
 			or w.key == NOT_IN_FIGHT and "not in a fight (shows while on)"
 			or tostring(w.key)
 		out(("    Watch %d: %s, IDs %s, armed %s, game sound %s, on at the fight start %s"):format(
@@ -2311,6 +2362,14 @@ local function OnCast(spellID)
 	for _, name in ipairs(KeepUpNames(ns.ClassValue("keepUp"))) do
 		if name == cast then
 			CastOn(KEEP_UP, ends)
+			keptUp = true
+			break
+		end
+	end
+	-- A shield you cast (TICK-0260), the same way.
+	for _, name in ipairs(KeepUpNames(ns.ClassValue("shield"))) do
+		if name == cast then
+			CastOn(SHIELD, ends)
 			keptUp = true
 			break
 		end

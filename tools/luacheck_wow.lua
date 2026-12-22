@@ -54,7 +54,7 @@ return {
 		"GetGuildInfo", "GetInventoryItemDurability", "GetInventoryItemID", "GetInventoryItemLink",
 		"GetItemIcon", "GetItemInfo", "GetItemInfoInstant", "GetLocale", "GetLootSlotInfo", "GetLootSlotLink",
 		"GetMacroIndexByName", "GetMacroItem", "GetMacroSpell", "GetMaxLevelForPlayerExpansion", "GetMaxPlayerLevel",
-		"GetMoney", "GetNumLootItems", "GetProfessionInfo", "GetProfessions", "GetRealmName",
+		"GetMoney", "GetNumLootItems", "ClearCursor", "DeleteCursorItem", "InRepairMode", "SpellIsTargeting", "GetCursorInfo", "GetNumSkillLines", "GetProfessionInfo", "GetProfessions", "GetSkillLineInfo", "GetRealmName",
 		"GetRepairAllCost", "GetShapeshiftForm", "GetShapeshiftFormID", "GetShapeshiftFormInfo",
 		"GetCursorPosition", "GetMinimapShape", "GetSpellLink", "GetSpellTexture", "GetTime", "GetTitleText",
 		"GetWeaponEnchantInfo", "GetXPExhaustion",

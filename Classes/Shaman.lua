@@ -84,6 +84,9 @@ ns.RegisterClass("SHAMAN", {
 		{ key = "fishOil", needs = { "Water Walking" }, items = { 17058 } },
 		{ key = "fishScales", needs = { "Water Breathing" }, items = { 17057 } },
 	},
+	-- Your debuffs on the target (TICK-0218, D-058). Flame Shock also has a
+	-- cooldown row: its timer bar there is the cooldown, here the burn.
+	debuffs = { "Flame Shock" },
 	-- Rank 1 of each.
 	ids = {
 		["Earth Shock"]         = 8042,
@@ -130,5 +133,6 @@ ns.RegisterClass("SHAMAN", {
 		["Sentry Totem"]             = 6495,  -- level 34
 		["Windwall Totem"]           = 15107, -- level 36
 		["Grace of Air Totem"]       = 8835,  -- level 42
+		["Flame Shock"] = 8050,
 	},
 })

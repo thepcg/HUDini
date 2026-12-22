@@ -208,7 +208,7 @@ H.test("/hud debug modules: a count for each line, and your race and sex", funct
 	w.env.UnitRace = function() return "Skyborne", "Skyborne", 95 end
 	w.env.UnitSex = function() return 3 end
 	local lines = Debug(w)
-	H.eq(#lines, 7, "one line for each voice line")
+	H.eq(#lines, 8, "one line for each voice line, and one for the emote voices")
 	H.ok(lines[1]:find(" 0 of 158 files muted", 1, true), "off: none muted: " .. lines[1])
 	H.ok(lines[1]:find("you: Skyborne, race 95, sex 3", 1, true), "race and sex: " .. lines[1])
 	db.muteVoiceRage = true

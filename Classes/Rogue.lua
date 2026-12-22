@@ -58,6 +58,8 @@ ns.RegisterClass("ROGUE", {
 		} },
 		{ key = "blindingPowder", make = "Blinding Powder", items = { 5530 }, on = false },
 	},
+	-- Your debuffs on the target (TICK-0218, D-058). All start off.
+	debuffs = { "Rupture", "Garrote", "Expose Armor" },
 	-- locale: skip the game's spell names
 	ids = {
 		["Kick"]                = 1766,   -- ranks at 12/26/42/58
@@ -76,6 +78,9 @@ ns.RegisterClass("ROGUE", {
 		["Crippling Poison"]    = 3420,   -- level 20
 		["Mind-numbing Poison"] = 5763,   -- level 24
 		["Wound Poison"]        = 13220,  -- level 32
+		["Rupture"] = 1943,
+		["Garrote"] = 703,
+		["Expose Armor"] = 8647,
 	},
 	-- locale: end
 })

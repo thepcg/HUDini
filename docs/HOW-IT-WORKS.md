@@ -187,6 +187,8 @@ addon, here is where to look.
 | `FeedWatch.lua` | feed lines for bags, gear, merchants, spells, collections, quest progress |
 | `Mover.lua` | drag and scale Blizzard's windows; off by default, adds its hooks only once turned on |
 | `Options.lua` | the Options -> AddOns panel |
+| `TimerBars.lua` | the cooldown timer bars under the HUD, in one holder |
+| `DebuffWatch.lua` | your debuffs on the target (TICK-0218, D-058): the missing glow, the sound, and the timer bars, which the game draws in an aura container on the target; and the buff timers (TICK-0275), timer bars for a buff on you, in an aura container on you |
 
 Patterns worth taking:
 
@@ -274,3 +276,15 @@ still draws the bar. The container is on only while your auras are hidden.
 HUDini makes the container, its fill and its place only out of a fight. In
 a fight it only switches the container on or off, and changes its spell
 IDs, through `pcall`.
+
+The same rules hold for the debuff timer bars (`DebuffWatch.lua`,
+TICK-0218): one `CustomAuraContainerTemplate` container per debuff, on the
+target, `HARMFUL|PLAYER`, limited to that debuff's spell IDs. Its icon, fill
+and time text are the button's own children, made in `initializeFrame` and
+handed to `SetIcon`, `SetDurationBar` and `SetDurationText`; the game fills
+them, in a fight too. The containers are children of the HUD's anchor, put
+at the timer bar holder's place, made and moved only out of a fight. Not
+seen in game yet: TICK-0218 waits for DK's play. The missing glow and its
+sound cannot use the container (it only draws a debuff that is there), so
+in a fight they ask the game's Cooldown Manager viewers (`ns.ViewerSays`,
+Auras.lua) and show nothing without an answer.

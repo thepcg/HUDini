@@ -122,7 +122,9 @@ ns.defaults = {
 	showRankMark     = true, -- "Elite", "Rare", "Rare Elite" or "Boss" after the target's level
 	colorTargetLevel = true, -- the target's level in the game's difficulty color (Bars.lua)
 	showDeadState    = true, -- Dead, Ghost or Offline on a gray health bar (Bars.lua)
-	barNumbers       = "percent", -- "off", "percent", "number" or "both" on the health and power bars (Bars.lua)
+	barNumbers       = "percent", -- "off", "percent", "number", "both" or "custom" on the health and power bars (Bars.lua)
+	barTextHealth    = "[percent]%", -- the Custom text on the health bars, yours and your target's (TICK-0265)
+	barTextPower     = "[percent]%", -- the Custom text on the power bars (TICK-0265)
 	showPvPMark      = true, -- a faction mark on your bar and a player target's, while flagged
 
 	-- Left-click a health bar to target, right-click for the unit's menu (Clicks.lua).
@@ -1214,9 +1216,12 @@ local function CanHide()
 end
 
 -- Something the poll draws is on screen: the grid with your bars, or a
--- target bar, which stays up while the grid is hidden.
+-- target bar or your cast bar, which stay up while the grid is hidden
+-- (TICK-0283: your cast bar shows for every cast).
 local function Drawn()
 	if body:IsShown() then return true end
+	local mine = ns.casts and ns.casts.playercast
+	if mine and mine.holder:IsShown() then return true end
 	local db = HUDiniDB
 	return (db and (db.showTargetHealth or db.showTargetCast)
 		and UnitExists("target")) and true or false
@@ -1283,6 +1288,8 @@ function HUDini:Apply()
 	if ns.UpdateMouseover then ns.UpdateMouseover() end
 	-- Refresh waits out a fight; the feed need not.
 	if ns.ApplyFeed then ns.ApplyFeed() end
+	-- The bag marks repaint when one of their boxes changes (Bags.lua).
+	if ns.ApplyBags then ns.ApplyBags() end
 	if ns.ApplyMinimapButton then ns.ApplyMinimapButton() end
 	-- The options' flair tooltips (Options.lua) follow a flair change from
 	-- HUDini setup or /hud reset.
@@ -2114,6 +2121,16 @@ MIGRATIONS[1] = function(db)
 		db.muteVoiceCooldown, db.muteVoiceNotYet, db.muteVoiceRange = true, true, true
 	end
 	db.muteErrorVoice = nil
+end
+
+-- Step 2, schema 4 to 5 (TICK-0260): a Mage's shields left the combat buff
+-- for a row of their own, "Remind me of my shield" (warnShield, on at the
+-- start). Whoever turned the combat buff reminder off had turned the shield
+-- icon off with it: the new row starts off for them too, so no icon and no
+-- sound comes back. The combat buff reminder on, or never saved: the
+-- default, on.
+MIGRATIONS[2] = function(db)
+	if db.warnKeepUp == false and db.warnShield == nil then db.warnShield = false end
 end
 
 -- Bring a saved table up to the last step. A new install skips every step.

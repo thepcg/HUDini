@@ -130,10 +130,11 @@ local function PanelWorld(class, db, before)
 		local init = H.Fake()
 		rawset(init, "template", template)
 		if data.grid then
+			-- A buff timer row has its Timer bar alone: its variable is the bar's.
+			local function Var(setting) return setting and rawget(setting, "variable") or nil end
 			data.row = true
-			data.variable = rawget(data.grid.glow, "variable")
-			data.columns = { glow = rawget(data.grid.glow, "variable"), bar = rawget(data.grid.bar, "variable"),
-				sound = rawget(data.grid.sound, "variable") }
+			data.variable = Var(data.grid.glow) or Var(data.grid.bar)
+			data.columns = { glow = Var(data.grid.glow), bar = Var(data.grid.bar), sound = Var(data.grid.sound) }
 		end
 		-- A sound picker row (TICK-0233): a row named by its label, with
 		-- its picker's bind.
@@ -170,6 +171,14 @@ local function ClassWorld(class, db, before)
 		Classes.Use(w)
 		if before then before(w) end
 	end)
+end
+
+-- Where a page's set-once part starts: its Advanced header, or the header
+-- that opens it in its place (TICK-0274).
+local function AdvancedAt(rows)
+	for i, r in ipairs(rows) do
+		if r.advanced then return i end
+	end
 end
 
 -- TICK-0019 cut the commands to 15; a tooltip must not name one that is
@@ -233,7 +242,9 @@ H.test("no page has more than 15 rows above Advanced", function()
 		for name, rows in pairs(w.pages) do
 			local n = 0
 			for _, r in ipairs(rows) do
-				if r.header == "Advanced" then break end
+				-- Advanced, or the header that opens the set-once part in
+				-- its place (TICK-0274).
+				if r.advanced then break end
 				if r.row then n = n + 1 end
 			end
 			H.ok(n <= 15, class .. ": " .. name .. " has " .. n .. " rows above Advanced")
@@ -523,7 +534,10 @@ H.test("every gray row has a row that grays it again", function()
 					-- The copy of D-029 (TICK-0134) drops the "Only with <row>."
 					-- last sentence, so only the structure is checked: a row
 					-- re-grays it, unless it is a row for one class only.
-					local classOnly = #r.regray == 0 and r.variable == "HUDini_showTotems"
+					-- The shield row (TICK-0260) reads the class file only, with no
+					-- pick: nothing on the panel changes it either.
+					local classOnly = #r.regray == 0
+						and (r.variable == "HUDini_showTotems" or r.variable == "HUDini_warnShield")
 					H.ok(classOnly or #r.regray > 0, name .. ": a row re-grays it (" .. last .. ")")
 				end
 			end
@@ -621,6 +635,10 @@ H.test("Your class: the class name, 12 rows on every class (13 with ammo, one mo
 			want[#want + 1] = w.ns.TEXT[0]["opt.class.sound." .. (a.dispel or a.alert)]
 		end
 		if weapon then want[#want + 1] = w.ns.TEXT[0]["opt.class.sound.weaponBuff"] end
+		-- Then the pull spell and its two sounds, on every class (TICK-0264).
+		want[#want + 1] = "HUDini_class_pullSpell"
+		want[#want + 1] = w.ns.TEXT[0]["opt.class.sound.pullIn"]
+		want[#want + 1] = w.ns.TEXT[0]["opt.class.sound.pullOut"]
 		local function Got()
 			local got, headers = {}, {}
 			for i, r in ipairs(rows) do
@@ -631,10 +649,11 @@ H.test("Your class: the class name, 12 rows on every class (13 with ammo, one mo
 		end
 		local T = w.ns.TEXT[0]
 		local sections = { T["opt.head.interrupt"], T["opt.head.dispel"], T["opt.head.purge"],
-			T["opt.head.buffs"], T["opt.head.ammo"], T["opt.head.resource"], T["opt.head.advanced"], T["opt.head.soundAlerts"] }
+			T["opt.head.buffs"], T["opt.head.ammo"], T["opt.head.resource"], T["opt.head.soundAlerts"] }
 		if hasPet then table.insert(sections, 6, T["opt.head.pet"]) end
 		if not ammo then table.remove(sections, 5) end
 		if #sounds == 0 and not weapon then table.remove(sections) end
+		sections[#sections + 1] = T["opt.head.pull"]
 		local got, headers = Got()
 		H.eq(got, table.concat(want, ", "), class .. ": the rows, none for an unknown spell")
 		H.eq(headers, table.concat(sections, ", "), class .. ": the sections")
@@ -656,6 +675,32 @@ H.test("Your class: the class name, 12 rows on every class (13 with ammo, one mo
 			end
 		end
 		sections[#sections + 1] = T["opt.head.cooldowns"]
+		-- Then Execute spells (TICK-0280): one grid row per execute spell
+		-- of the class file, Usable glow and Sound, no Timer bar.
+		local execute = w.ns.ExecuteSpells()
+		for _, name in ipairs(execute) do
+			local base = "HUDini_class_execute_" .. name:gsub("[^%w]", "")
+			want[#want + 1] = base .. "_glow"
+			H.ok(w.vars[base .. "_glow"] and w.vars[base .. "_sound"], class .. ": " .. name .. " has a glow and a sound")
+			H.eq(w.vars[base .. "_bar"], nil, class .. ": " .. name .. " has no timer bar")
+		end
+		if #execute > 0 then sections[#sections + 1] = T["opt.head.execute"] end
+		-- Then Your debuffs (TICK-0218): one grid row per debuff of the
+		-- class file, under its header and column heads.
+		local debuffs = w.ns.DebuffSpells()
+		for _, name in ipairs(debuffs) do
+			want[#want + 1] = "HUDini_class_debuff_" .. name:gsub("[^%w]", "") .. "_glow"
+		end
+		if #debuffs > 0 then sections[#sections + 1] = T["opt.head.debuffs"] end
+		-- Then Buff timers (TICK-0275): the Add a buff timer
+		-- box, then one row per buff, its Timer bar alone.
+		local buffs = w.ns.BuffTimerSpells()
+		if #buffs > 0 then
+			sections[#sections + 1] = T["opt.head.buffTimers"]
+			for _, name in ipairs(buffs) do
+				want[#want + 1] = "HUDini_class_bufftimer_" .. name:gsub("[^%w]", "") .. "_bar"
+			end
+		end
 		got, headers = Got()
 		H.eq(got, table.concat(want, ", "), class .. ": the rows")
 		H.eq(headers, table.concat(sections, ", "), class .. ": the sections")
@@ -941,7 +986,8 @@ H.test("Your class: Sound when a buff is missing, a sound picker, gray unless a 
 	H.eq(bind.tip, T["opt.class.keepUpSound.tip"], "and body")
 	H.ok(row.when, "the label grays")
 	H.eq(row.when, bind.enabled, "with the rule that grays the picker")
-	H.eq(table.concat(row.regray, ","), "HUDini_showHealth,HUDini_warnOwnBuff,HUDini_warnKeepUp", "re-grays on health and both reminders")
+	H.eq(table.concat(row.regray, ","), "HUDini_showHealth,HUDini_warnOwnBuff,HUDini_warnKeepUp,HUDini_warnShield",
+		"re-grays on health and the three reminders")
 	H.ok(row.tooltip:find("Only with Show your health on", 1, true), "the tip names what turns it on")
 
 	-- A Shaman has no combat buff: Lightning Shield is a personal buff.
@@ -954,7 +1000,19 @@ H.test("Your class: Sound when a buff is missing, a sound picker, gray unless a 
 		db.warnOwnBuff, db.warnKeepUp = false, true
 		H.eq(when(), true, class .. ": the combat buff reminder on: active")
 		db.warnKeepUp = false
-		H.eq(when(), false, class .. ": both reminders off: gray")
+		-- The shield row (TICK-0260) counts only with a shield list: the
+		-- test profiles have none, so the Mage gets the live file's here.
+		db.warnShield = true
+		H.eq(when(), false, class .. ": only the shield reminder on, no shield list: gray")
+		local default = p.ns.ClassDefault
+		p.ns.ClassDefault = function(key)
+			if key == "shield" then return { "Ice Barrier", "Mana Shield" } end
+			return default(key)
+		end
+		H.eq(when(), true, class .. ": only the shield reminder on, with a shield list: active")
+		p.ns.ClassDefault = default
+		db.warnShield = false
+		H.eq(when(), false, class .. ": the three reminders off: gray")
 		db.warnOwnBuff, db.showHealth = true, false
 		H.eq(when(), false, class .. ": Show your health off: gray")
 	end
@@ -962,7 +1020,7 @@ H.test("Your class: Sound when a buff is missing, a sound picker, gray unless a 
 	-- The picker repaints when a setting of its gray rule changes.
 	local repaints = 0
 	ns.RepaintSoundPickers = function() repaints = repaints + 1 end
-	for _, key in ipairs({ "showHealth", "warnOwnBuff", "warnKeepUp" }) do
+	for _, key in ipairs({ "showHealth", "warnOwnBuff", "warnKeepUp", "warnShield" }) do
 		local before = repaints
 		for _, fn in ipairs(w.callbacks["HUDini_" .. key]) do fn() end
 		H.eq(repaints, before + 1, key .. ": the picker repaints")
@@ -1374,7 +1432,7 @@ H.test("Your class: a missing item known at the first open sits before Cooldowns
 		if r.header then at[r.header] = i end
 		if r.variable then at[r.variable] = i end
 	end
-	H.ok(at[T["opt.head.advanced"]] < at[T["opt.head.items"]], "under Advanced")
+	H.ok(AdvancedAt(rows) < at[T["opt.head.items"]], "in the set-once part")
 	H.eq(at.HUDini_class_item_ankh, at[T["opt.head.items"]] + 1, "the Ankh row under its header")
 	H.ok(at[T["opt.head.cooldowns"]] and at.HUDini_class_item_ankh < at[T["opt.head.cooldowns"]], "then Cooldowns")
 end)
@@ -1559,7 +1617,7 @@ H.test("Your class: the tank buff row comes before Missing items at the same ope
 		if row.header then at[row.header] = i end
 		if row.variable then at[row.variable] = i end
 	end
-	H.ok(at[T["opt.head.advanced"]] < at[T["opt.head.tankBuff"]], "under Advanced")
+	H.ok(AdvancedAt(rows) < at[T["opt.head.tankBuff"]], "in the set-once part")
 	H.ok(at.HUDini_class_tankBuff < at[T["opt.head.items"]], "then Missing items")
 end)
 
@@ -1622,14 +1680,16 @@ H.test("Your class: Cooldowns, under Advanced, adds each new learned spell once"
 	ns.KnownSpell = function() return false end
 	ns.AddMoreSpellRows()
 	local T = ns.TEXT[0]
-	-- Under Advanced, after the Sound alerts rows (TICK-0233 step 2).
-	local adv
-	for i, r in ipairs(rows) do
-		if r.header == T["opt.head.advanced"] then adv = i end
-	end
-	H.ok(adv, "an Advanced header")
-	H.eq(rows[adv + 1].header, T["opt.head.soundAlerts"], "Sound alerts first")
-	for i = adv + 2, before do H.ok(rows[i].sound, "then only sound rows") end
+	-- In the set-once part, after the Sound alerts rows (TICK-0233 step 2),
+	-- whose header opens it (TICK-0274: no Advanced header over it).
+	local adv = AdvancedAt(rows)
+	H.ok(adv, "the set-once part")
+	H.eq(rows[adv].header, T["opt.head.soundAlerts"], "Sound alerts first")
+	-- Then Pull spell range (TICK-0264): its header, the pick, two sounds.
+	for i = adv + 1, before - 4 do H.ok(rows[i].sound, "then only sound rows") end
+	H.eq(rows[before - 3].header, T["opt.head.pull"], "then Pull spell range")
+	H.eq(rows[before - 2].variable, "HUDini_class_pullSpell", "its pick")
+	H.ok(rows[before - 1].sound and rows[before].sound, "and its two sounds")
 	H.eq(rows[before + 1].header, T["opt.head.cooldowns"], "then Cooldowns")
 	H.ok(rows[before + 2].gridHead, "then the column heads")
 	H.eq(rows[before + 3].variable, "HUDini_class_cooldown_EarthShock_glow", "A to Z: Earth Shock")
@@ -1706,12 +1766,12 @@ H.test("Your class: a class file with 13 cooldown spells keeps the top of the pa
 	ns.AddMoreSpellRows()
 	local above, under, advanced = 0, {}, false
 	for _, r in ipairs(rows) do
-		if r.header == ns.TEXT[0]["opt.head.advanced"] then advanced = true end
+		if r.advanced then advanced = true end
 		if r.row and not advanced then above = above + 1 end
 		if r.row and advanced then under[#under + 1] = r.variable end
 	end
 	H.ok(above <= 15, above .. " rows above Advanced")
-	H.eq(table.concat(under, ", "), "HUDini_class_cooldown_InnerFocus_glow, "
+	H.eq(table.concat(under, ", "), "HUDini_class_pullSpell, HUDini_class_cooldown_InnerFocus_glow, "
 		.. "HUDini_class_cooldown_FearWard_glow, HUDini_class_cooldown_Starshards_glow, HUDini_class_cooldown_PsychicScream_glow",
 		"the known and saved spells in the class file's order")
 end)
@@ -2007,14 +2067,14 @@ H.test("Your class: each cooldown row has its timer bar's texture button", funct
 	local T = ns.TEXT[0]
 	local n = 0
 	for _, r in ipairs(w.pages["Your class"]) do
-		if r.grid then
+		if r.grid and r.kind ~= "buff" then
 			n = n + 1
 			local look = r.look
 			H.ok(look, r.name .. ": a texture button")
-			H.eq(look.id, ns.TimerLookId(r.name), r.name .. ": its timer bar")
+			H.eq(look.id, r.kind == "dot" and ns.DebuffTimerLookId(r.name) or ns.TimerLookId(r.name), r.name .. ": its timer bar")
 			H.eq(look.label, r.name, r.name .. ": the spell's name")
 			H.ok(look.allTimers, r.name .. ": Use on every timer bar")
-			H.eq(look.tip, T["opt.cd.bar.tip"], r.name .. ": the Timer bar tip")
+			H.eq(look.tip, r.kind == "dot" and T["opt.dot.bar.tip"] or T["opt.cd.bar.tip"], r.name .. ": the Timer bar tip")
 			local base = r.columns.glow:gsub("_glow$", "")
 			H.eq(w.vars[base .. "_look_texture"].default, "same", r.name .. ": Defaults resets the texture")
 		end
@@ -2438,7 +2498,8 @@ H.test("Your class: Repeat sits under the buff missing sound, gray until that so
 	H.eq(rows[at].tooltip, ns.TEXT[0]["opt.class.keepUpRepeat.tip"], "its tip")
 	H.eq(w.vars.HUDini_class_keepUpRepeat.default, false, "off by default")
 	H.eq(table.concat(rows[at].regray, ","),
-		"HUDini_showHealth,HUDini_warnOwnBuff,HUDini_warnKeepUp,HUDini_class_keepUpSound", "what re-grays it")
+		"HUDini_showHealth,HUDini_warnOwnBuff,HUDini_warnKeepUp,HUDini_warnShield,HUDini_class_keepUpSound",
+		"what re-grays it")
 	db.showHealth, db.warnOwnBuff = true, true
 	local keepUp = rows[at - 1]
 	keepUp.sound.set(false)
@@ -2505,21 +2566,23 @@ H.test("Your class: the purge tip names a magic buff and an Enrage, in the same 
 	end
 end)
 
--- TICK-0248: one mute box per error voice line (TICK-0247), the last rows
--- of Game frames, under Advanced and Game sounds, in ErrorVoice.lua's order.
-H.test("Game frames: a mute box per error voice line, under Advanced, and a change mutes that line at once", function()
+-- TICK-0248, TICK-0284: under Advanced and Game sounds, the emote voices box,
+-- then one mute box per error voice line (TICK-0247), in ErrorVoice.lua's
+-- order. Only the sell marks' section comes after them.
+H.test("Game frames: the emote box and a mute box per error voice line, under Advanced, and a change mutes at once", function()
 	local w, ns = ClassWorld("MAGE")
 	local rows, T = w.pages["Game frames"], ns.TEXT[0]
 	local advanced, sounds
 	for i, r in ipairs(rows) do
-		if r.header == T["opt.head.advanced"] then advanced = i end
+		if r.advanced and not advanced then advanced = i end
 		if r.header == T["opt.head.sounds"] then sounds = i end
 	end
-	H.ok(advanced, "an Advanced header")
+	H.ok(advanced, "the set-once part")
 	H.ok(sounds > advanced, "Game sounds under Advanced")
-	local want = { "muteVoiceCooldown", "muteVoiceRange", "muteVoiceMana", "muteVoiceRage",
+	local want = { "muteEmoteVoices", "muteVoiceCooldown", "muteVoiceRange", "muteVoiceMana", "muteVoiceRage",
 		"muteVoiceEnergy", "muteVoiceAttack", "muteVoiceNotYet" }
-	H.eq(#rows, sounds + #want, "the seven boxes are the last rows")
+	local sell = rows[sounds + #want + 1]
+	H.eq(sell and sell.header, T["opt.head.sellMarks"], "the eight boxes, then the sell marks")
 	for n, key in ipairs(want) do
 		local row, v = rows[sounds + n], w.vars["HUDini_" .. key]
 		H.eq(row.variable, "HUDini_" .. key, "row " .. n .. " is " .. key)
@@ -2529,8 +2592,10 @@ H.test("Game frames: a mute box per error voice line, under Advanced, and a chan
 		H.eq(v.tbl, w.env.HUDiniDB, key .. ": in HUDiniDB")
 		H.eq(ns.defaults[key], false, key .. ": Defaults turns it off")
 	end
-	H.eq(rows[sounds + 1].tooltip, "Silence your character's spoken line when a spell, ability or item is still on cooldown. The error sound and red error text remain.",
-		"the first tooltip")
+	H.eq(rows[sounds + 1].tooltip, "Silence the voices and sounds of player emotes such as /train, /silly, /flirt, /roar and /charge. It covers every race, for you and for the players around you. The chat text and the animation remain.",
+		"the emote tooltip")
+	H.eq(rows[sounds + 2].tooltip, "Silence your character's spoken line when a spell, ability or item is still on cooldown. The error sound and red error text remain.",
+		"the first voice line's tooltip")
 
 	-- A change queues an Apply, and the Apply mutes that one line.
 	local muted = {}
@@ -2549,12 +2614,25 @@ H.test("Game frames: a mute box per error voice line, under Advanced, and a chan
 	w.env.HUDiniDB.muteVoiceRange = false
 	ns.HUDini:Apply()
 	H.eq(next(muted), nil, "off again: nothing muted")
+
+	-- The emote box the same way.
+	H.eq(#(w.callbacks.HUDini_muteEmoteVoices or {}), 1, "the emote box: one change callback")
+	w.env.HUDiniDB.muteEmoteVoices = true
+	w.callbacks.HUDini_muteEmoteVoices[1]()
+	H.eq(applies, 2, "the emote box queues one apply")
+	ns.HUDini:Apply()
+	for _, id in ipairs(ns.EMOTE_VOICE_FILES) do H.ok(muted[id], "emotes: file " .. id .. " muted") end
+	w.env.HUDiniDB.muteEmoteVoices = false
+	ns.HUDini:Apply()
+	H.eq(next(muted), nil, "the emote box off: nothing muted")
 end)
 
 H.test("Game frames: each mute tooltip's first sentence is the same at every level", function()
 	local _, ns = ClassWorld("MAGE")
-	for _, line in ipairs(ns.ERROR_VOICE_LINES) do
-		local key = "opt." .. line.key .. ".tip"
+	local keys = { "muteEmoteVoices" }
+	for _, line in ipairs(ns.ERROR_VOICE_LINES) do keys[#keys + 1] = line.key end
+	for _, k in ipairs(keys) do
+		local key = "opt." .. k .. ".tip"
 		local first = ns.TEXT[0][key]:match("^[^.]*%.")
 		for level = 1, 2 do
 			local tip = ns.TEXT[level][key]
@@ -2571,7 +2649,7 @@ H.test("Game frames: the cursor ring rows, on, shape and size above Advanced, op
 	local rows, T = w.pages["Game frames"], ns.TEXT[0]
 	local at, advanced = {}, nil
 	for i, r in ipairs(rows) do
-		if r.header == T["opt.head.advanced"] then advanced = i end
+		if r.advanced and not advanced then advanced = i end
 		if r.header then at[r.header] = i end
 		if r.variable then at[r.variable] = i end
 	end
@@ -2580,8 +2658,10 @@ H.test("Game frames: the cursor ring rows, on, shape and size above Advanced, op
 	H.eq(at.HUDini_cursorRing, head + 1, "the on box first")
 	H.eq(at.HUDini_cursorRingShape, head + 2, "then the shape")
 	H.eq(at.HUDini_cursorRingSize, head + 3, "then the size")
-	H.eq(advanced, head + 4, "then Advanced")
-	H.eq(opacity, advanced + 1, "Cursor ring opacity right under Advanced")
+	-- Cursor ring opacity opens the set-once part, with no Advanced header
+	-- over it (TICK-0274).
+	H.eq(advanced, head + 4, "then the set-once part")
+	H.eq(opacity, advanced, "Cursor ring opacity opens it")
 	H.eq(at.HUDini_cursorRingAlpha, opacity + 1, "out of combat")
 	H.eq(at.HUDini_cursorRingAlphaCombat, opacity + 2, "in combat, solo")
 	H.eq(at.HUDini_cursorRingAlphaGroup, opacity + 3, "in combat, in a group")
@@ -2660,4 +2740,445 @@ H.test("Game frames: Hide the game's objective list, right after the experience 
 		H.ok(text, "a tip at level " .. level)
 		H.eq(text:match("^[^.]*%."), first, "the same first sentence at level " .. level)
 	end
+end)
+
+-- A cooldown grid row drawn on a frame that is set up as the game's list
+-- element: its label hover (the Tooltip child) and label text anchored as
+-- Blizzard_SettingControls.xml and SettingsListElementMixin:Init put them.
+local function DrawGridRow(w, row)
+	local frame = w:Frame(nil, w.env.UIParent)
+	local function Nop() end
+	frame.Release, frame.cbrHandles = Nop, { RegisterCallback = Nop, SetOnValueChangedCallback = Nop }
+	frame.Tooltip, frame.Text = w:Frame(nil, frame), w:Frame(nil, frame)
+	frame.Tooltip:SetPoint("TOPLEFT")
+	frame.Tooltip:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -80, 0)
+	frame.Init = function(self)
+		self.Text:SetPoint("LEFT", 37, 0)
+		self.Text:SetPoint("RIGHT", self, "CENTER", -85, 0)
+	end
+	for _, key in ipairs({ "glow", "bar", "sound" }) do
+		local setting = row.grid[key]
+		rawset(setting, "GetValue", function() return false end)
+		rawset(setting, "GetVariable", function() return row.columns[key] end)
+	end
+	local oldCreate = w.env.CreateFrame
+	w.env.CreateFrame = function(...)
+		local f = oldCreate(...)
+		if select(4, ...) == "SettingsCheckboxTemplate" then f.Init, f.Release = Nop, Nop end
+		return f
+	end
+	row.init.InitFrame(row.init, frame)
+	w.env.CreateFrame = oldCreate
+	return frame
+end
+
+-- The x of the last point named point, from a fake frame's points.
+local function LastX(f, point)
+	local x
+	for i = 1, f:GetNumPoints() do
+		local p, _, _, px = f:GetPoint(i)
+		if p == point then x = px end
+	end
+	return x
+end
+
+H.test("Your class: the label's hover and text end left of the Ready glow box, so a click on the box checks it (TICK-0273)", function()
+	local w, ns = MageWorld()
+	ns.KnownSpell = function(spell) return spell == "Evocation" end
+	ns.AddMoreSpellRows()
+	local row
+	for _, r in ipairs(w.pages["Your class"]) do
+		if r.grid and r.name == "Evocation" then row = r end
+	end
+	H.ok(row, "the Evocation row")
+	local frame = DrawGridRow(w, row)
+	local g = frame.hudiniGrid
+	local point, rel, relPoint, glowX = g.glow:GetPoint(1)
+	H.eq(table.concat({ point, relPoint }, " "), "LEFT CENTER", "the box from the row's center")
+	H.eq(rel, frame, "on the row")
+	local hover = LastX(frame.Tooltip, "BOTTOMRIGHT")
+	H.ok(hover and hover < glowX, "the label's hover ends left of the box: " .. tostring(hover) .. " < " .. tostring(glowX))
+	local text = LastX(frame.Text, "RIGHT")
+	H.ok(text and text < glowX, "the label's text ends left of the box: " .. tostring(text) .. " < " .. tostring(glowX))
+	-- The Timer bar box was never under the hover; it stays where it was.
+	H.eq(select(4, g.bar:GetPoint(1)), -50, "the Timer bar box")
+end)
+
+-- A Cooldowns grid row drawn as the game draws it, with the game's check
+-- box and setting behaviour (Blizzard_SettingControls.lua and
+-- Blizzard_Setting.lua): the box's Init checks it and sets an OnClick that
+-- sends OnValueChanged with its new state; a click flips the box, then runs
+-- OnClick; a setting's SetValue calls the setter, then every value-changed
+-- callback (the row's repaint among them), which reads the getter again.
+-- Returns the frame and a click function: click(key) clicks that box.
+local function DrawLiveGridRow(w, row)
+	local frame = w:Frame(nil, w.env.UIParent)
+	local function Nop() end
+	local repaint = {}
+	frame.Release = Nop
+	frame.cbrHandles = {
+		RegisterCallback = function(_, box, _, fn, owner) box.hudiniTestChanged = function(v) fn(owner, v) end end,
+		SetOnValueChangedCallback = function(_, variable, fn) repaint[variable] = fn end,
+	}
+	frame.Tooltip, frame.Text = w:Frame(nil, frame), w:Frame(nil, frame)
+	frame.Tooltip:SetPoint("TOPLEFT")
+	frame.Tooltip:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -80, 0)
+	-- The game's list puts the row at its own level; its children are a
+	-- level above it.
+	frame:SetFrameLevel(5)
+	frame.Tooltip:SetFrameLevel(6)
+	frame.Init = function(self)
+		self.Text:SetPoint("LEFT", 37, 0)
+		self.Text:SetPoint("RIGHT", self, "CENTER", -85, 0)
+	end
+	for _, key in ipairs({ "glow", "bar", "sound" }) do
+		local setting, variable = row.grid[key], row.columns[key]
+		local v = variable and w.vars[variable]
+		if v then
+		rawset(setting, "GetValue", function() return v.get() end)
+		rawset(setting, "GetVariable", function() return variable end)
+		rawset(setting, "SetValue", function(_, value)
+			if v.get() ~= value then v.set(value) end
+			for _, fn in ipairs(w.callbacks[variable] or {}) do fn(nil, setting, value) end
+			if repaint[variable] then repaint[variable]() end
+		end)
+		end
+	end
+	local oldCreate = w.env.CreateFrame
+	w.env.CreateFrame = function(...)
+		local f = oldCreate(...)
+		if select(4, ...) == "SettingsCheckboxTemplate" then
+			f:SetFrameLevel(6)
+			f.Init = function(self, value)
+				self:SetChecked(value)
+				self.hudiniTestClick = function() self.hudiniTestChanged(self:GetChecked()) end
+			end
+			f.Release = function(self) self.hudiniTestClick = nil end
+		end
+		return f
+	end
+	row.init.InitFrame(row.init, frame)
+	w.env.CreateFrame = oldCreate
+	local g = frame.hudiniGrid
+	local function Click(key)
+		local box = g[key]
+		box:SetChecked(not box:GetChecked())
+		box.hudiniTestClick()
+	end
+	return frame, Click
+end
+
+local function PaladinGridRows(w)
+	local rows = {}
+	for _, r in ipairs(w.pages["Your class"]) do
+		if r.grid then rows[#rows + 1] = r end
+	end
+	return rows
+end
+
+H.test("Your class: every Cooldowns box of a Paladin checks and unchecks on a click, and keeps it after a reload (TICK-0273)", function()
+	local w, ns = PanelWorld("PALADIN")
+	ns.KnownSpell = function() return true end
+	ns.AddMoreSpellRows()
+	local rows = PaladinGridRows(w)
+	H.ok(#rows >= 4, "the Paladin's cooldown and buff timer rows: " .. #rows)
+	local buffRows = 0
+	for _, row in ipairs(rows) do
+		if row.kind == "buff" then buffRows = buffRows + 1 end
+	end
+	H.ok(buffRows > 0, "buff timer rows too (TICK-0275): " .. buffRows)
+	local mine = w.env.HUDiniDB.classes.PALADIN
+	local want, execRows = {}, 0
+	for _, row in ipairs(rows) do
+		local frame, Click = DrawLiveGridRow(w, row)
+		local g = frame.hudiniGrid
+		local keys = { "glow", "bar" }
+		if not row.columns.glow then keys = { "bar" } end
+		if row.kind == "exec" then
+			-- An execute spell (TICK-0280): its Usable glow box alone; no
+			-- Timer bar box and no texture button show.
+			keys, execRows = { "glow" }, execRows + 1
+			H.eq(g.bar:IsShown(), false, row.name .. ": no Timer bar box")
+			H.eq(g.look:IsShown(), false, row.name .. ": no texture button")
+			H.eq(g.glow:GetChecked(), true, row.name .. ": the Usable glow starts on")
+		end
+		for _, key in ipairs(keys) do
+			local box = g[key]
+			-- Above the label's hover, whatever order the frames were made in.
+			H.ok(box:GetFrameLevel() > frame.Tooltip:GetFrameLevel(),
+				row.name .. " " .. key .. ": the box is above the label's hover")
+			local was = box:GetChecked()
+			Click(key)
+			H.eq(box:GetChecked(), not was, row.name .. " " .. key .. ": a click flips the box")
+			Click(key)
+			H.eq(box:GetChecked(), was, row.name .. " " .. key .. ": a second click flips it back")
+			Click(key)
+			H.eq(box:GetChecked(), not was, row.name .. " " .. key .. ": a third click flips it again")
+			want[row.kind .. ":" .. row.name .. " " .. key] = not was
+		end
+		if row.kind == "buff" then
+			H.eq(mine.buffBars and mine.buffBars[row.name] or false, want["buff:" .. row.name .. " bar"],
+				row.name .. ": the buff timer is saved")
+		elseif row.kind == "exec" then
+			H.eq(ns.GetExecuteGlow(row.name), want["exec:" .. row.name .. " glow"], row.name .. ": the glow is saved")
+			H.eq(mine.executeGlow and mine.executeGlow[row.name], false, row.name .. ": saved per class as off")
+		else
+			H.eq(mine.readyGlow and mine.readyGlow[row.name] or false, want[row.kind .. ":" .. row.name .. " glow"],
+				row.name .. ": the glow is saved")
+			H.eq(mine.timerBars and mine.timerBars[row.name] or false, want[row.kind .. ":" .. row.name .. " bar"],
+				row.name .. ": the timer bar is saved")
+		end
+	end
+	-- Lay on Hands starts with its glow on (the class file): a click turned it off.
+	H.eq(want["cd:Lay on Hands glow"], false, "Lay on Hands' glow, on from the start, is off")
+	H.eq(execRows, 1, "one execute row: Hammer of Wrath")
+	H.eq(want["exec:Hammer of Wrath glow"], false, "Hammer of Wrath's usable glow, on from the start, is off")
+
+	-- /reload: a new client with the saved variables as the game wrote them.
+	local w2, ns2 = PanelWorld("PALADIN", H.copy(w.env.HUDiniDB))
+	ns2.KnownSpell = function() return true end
+	ns2.AddMoreSpellRows()
+	for _, row in ipairs(PaladinGridRows(w2)) do
+		local frame = DrawLiveGridRow(w2, row)
+		local g = frame.hudiniGrid
+		for _, key in ipairs({ "glow", "bar" }) do
+			local saved = want[row.kind .. ":" .. row.name .. " " .. key]
+			if saved ~= nil then
+				H.eq(g[key]:GetChecked(), saved, row.name .. " " .. key .. ": as saved, after a reload")
+			end
+		end
+	end
+end)
+
+-- The sell marks (DK, 2026-12-18): the last section of Game frames, under
+-- Advanced, two boxes that start on and save in HUDiniDB.
+H.test("Game frames: Bag cleanup, last, under Advanced: two sell mark boxes and the delete button box, on by default", function()
+	local w, ns = ClassWorld("MAGE")
+	local rows, T = w.pages["Game frames"], ns.TEXT[0]
+	-- The set-once part starts at the row marked advanced (TICK-0274: on
+	-- Game frames that is a group header, not an Advanced header).
+	local advanced, head = AdvancedAt(rows), nil
+	for i, r in ipairs(rows) do
+		if r.header == T["opt.head.sellMarks"] then head = i end
+	end
+	H.ok(head and advanced and head > advanced, "a Sell marks header in the set-once part")
+	H.eq(#rows, head + 3, "three rows, the last of the page")
+	for n, key in ipairs({ "bagSellCommon", "bagSellBound", "bagDeleteGray" }) do
+		local row, v = rows[head + n], w.vars["HUDini_" .. key]
+		H.eq(row.variable, "HUDini_" .. key, "row " .. n .. " is " .. key)
+		H.eq(v.label, T["opt." .. key], key .. ": the label")
+		H.eq(row.tooltip, T["opt." .. key .. ".tip"], key .. ": the tooltip")
+		H.eq(v.tbl, w.env.HUDiniDB, key .. ": in HUDiniDB")
+		H.eq(ns.defaults[key], true, key .. ": on by default")
+	end
+	H.eq(T["opt.bagSellCommon"], "Mark common gear to sell")
+	H.eq(T["opt.bagSellBound"], "Mark soulbound gear you do not need")
+	H.eq(T["opt.bagDeleteGray"], "Show the Delete lowest value item button")
+	H.eq(T["opt.head.sellMarks"], "Bag cleanup")
+end)
+
+H.test("no page has an Advanced header with only another header under it (TICK-0274)", function()
+	for _, class in ipairs(CLASSES) do
+		local w = PanelWorld(class)
+		w.ns.KnownSpell = function() return true end
+		w.ns.AddMoreSpellRows()
+		local T = w.ns.TEXT[0]
+		for name, rows in pairs(w.pages) do
+			for i, r in ipairs(rows) do
+				if r.header == T["opt.head.advanced"] then
+					local next = rows[i + 1]
+					H.ok(next and not next.header, class .. ": " .. name .. ": an Advanced header with no row under it")
+				end
+			end
+			-- Every page with a set-once part marks where it starts, once.
+			local marks = 0
+			for _, r in ipairs(rows) do
+				if r.advanced then marks = marks + 1 end
+			end
+			H.ok(marks <= 1, class .. ": " .. name .. ": one start of the set-once part")
+		end
+		H.eq(AdvancedAt(w.pages["Your class"]) ~= nil, true, class .. ": Your class has a set-once part")
+	end
+end)
+
+H.test("Your class: a Hunter's Your debuffs group, after Cooldowns, with its own column heads (TICK-0218)", function()
+	local w = PanelWorld("HUNTER")
+	local ns, rows, T = w.ns, w.pages["Your class"], w.ns.TEXT[0]
+	ns.KnownSpell = function(spell) return spell == "Serpent Sting" or spell == "Hunter's Mark" or spell == "Rapid Fire" end
+	ns.AddMoreSpellRows()
+	local at = {}
+	for i, r in ipairs(rows) do
+		if r.header then at[r.header] = i end
+		if r.variable then at[r.variable] = i end
+	end
+	local head = at[T["opt.head.debuffs"]]
+	H.ok(head and at[T["opt.head.cooldowns"]] < head, "after Cooldowns")
+	H.ok(rows[head + 1].gridHead and rows[head + 1].kind == "dot", "its column heads")
+	H.eq(rows[head + 2].variable, "HUDini_class_debuff_SerpentSting_glow", "Serpent Sting first, as the class file lists it")
+	H.eq(rows[head + 3].variable, "HUDini_class_debuff_HuntersMark_glow", "then Hunter's Mark")
+	H.ok(rows[head + 4] == nil or rows[head + 4].kind ~= "dot", "a debuff you do not know gets no row")
+	H.eq(rows[head + 2].kind, "dot", "a debuff row")
+	H.eq(rows[head + 2].tooltip, T["opt.class.debuff.tip"], "its tooltip")
+	-- Each control saves through the debuff's own parts, not the cooldown's.
+	local glow = w.vars.HUDini_class_debuff_SerpentSting_glow
+	glow.set(true)
+	H.eq(ns.GetDebuffGlow("Serpent Sting"), true, "Missing glow saves")
+	H.eq(ns.GetCooldownGlow("Serpent Sting"), false, "not as a ready glow")
+	w.vars.HUDini_class_debuff_SerpentSting_bar.set(true)
+	H.eq(ns.GetDebuffBar("Serpent Sting"), true, "Timer bar saves")
+	H.eq(ns.GetTimerBar("Serpent Sting"), false, "not as a cooldown timer bar")
+	w.vars.HUDini_class_debuff_SerpentSting_sound.set("raidWarning")
+	H.eq(ns.GetDebuffSound("Serpent Sting"), "raidWarning", "Sound saves")
+	-- Learn Scorpid Sting: its row joins the group at the next open.
+	ns.KnownSpell = function() return true end
+	ns.AddMoreSpellRows()
+	local after = {}
+	for i, r in ipairs(rows) do
+		if r.variable then after[r.variable] = i end
+	end
+	H.ok(after.HUDini_class_debuff_ScorpidSting_glow > after.HUDini_class_debuff_HuntersMark_glow, "a learned debuff joins its group")
+end)
+
+H.test("Your class: a Paladin's Buff timers group: the add box, then a Timer bar for each seal, and an added buff gets its row (TICK-0275)", function()
+	local w = PanelWorld("PALADIN")
+	local ns, rows, T = w.ns, w.pages["Your class"], w.ns.TEXT[0]
+	local known = { ["Seal of Righteousness"] = true, ["Seal of the Crusader"] = true, ["Righteous Fury"] = true,
+		["Lay on Hands"] = true }
+	ns.KnownSpell = function(spell) return known[spell] == true end
+	w.env.C_Spell.GetSpellName = function(id) return id == 20154 and "Seal of Righteousness" or id == 19705 and "Well Fed" or nil end
+	ns.AddMoreSpellRows()
+	local head
+	for i, r in ipairs(rows) do
+		if r.header == T["opt.head.buffTimers"] then head = i end
+	end
+	H.ok(head, "a Buff timers header")
+	H.eq(rows[head].tooltip, T["opt.head.buffTimers.tip"], "its tooltip")
+	local cd
+	for i, r in ipairs(rows) do
+		if r.header == T["opt.head.cooldowns"] then cd = i end
+	end
+	H.ok(cd and cd < head, "after Cooldowns")
+	H.eq(rows[head + 1].name, T["opt.buffTimerAdd"], "first the Add a buff timer box")
+	H.ok(rows[head + 1].textSetting, "a text box")
+	H.ok(rows[head + 2].gridHead and rows[head + 2].kind == "buff", "then its column heads")
+	local want = { "Seal of Righteousness", "Seal of the Crusader", "Righteous Fury" }
+	for i, name in ipairs(want) do
+		local r = rows[head + 2 + i]
+		H.eq(r and r.name, name, "row " .. i .. ": " .. name .. ", the class file's order")
+		H.eq(r.kind, "buff", name .. ": a buff timer row")
+		H.eq(r.columns.glow, nil, name .. ": no glow")
+		H.eq(r.columns.sound, nil, name .. ": no sound")
+		H.eq(r.tooltip, T["opt.class.buffTimer.tip"], name .. ": its tooltip")
+		H.eq(r.look.id, ns.BuffTimerLookId(name), name .. ": its own texture button")
+	end
+	H.eq(rows[head + 6], nil, "a seal you do not know gets no row")
+	-- The Timer bar box saves the buff's bar, not the cooldown's.
+	local bar = w.vars.HUDini_class_bufftimer_SealofRighteousness_bar
+	bar.set(true)
+	H.eq(ns.GetBuffBar("Seal of Righteousness"), true, "Timer bar saves the buff timer")
+	H.eq(ns.GetTimerBar("Seal of Righteousness"), false, "not the cooldown's")
+	H.eq(bar.get(), true, "and reads it back")
+	-- The add box: an ID adds the buff, says so, and its row comes next.
+	local add = w.vars.HUDini_class_bufftimer_add
+	H.eq(add.get(), "", "the box reads empty")
+	w.printed = {}
+	add.set("19705")
+	H.ok(H.printed(w, "Well Fed"), "it says what it added")
+	H.eq(ns.GetBuffBar("Well Fed"), true, "its bar is on")
+	w:runTimers()
+	H.eq(rows[#rows].name, "Well Fed", "its row, at the group's end")
+	H.eq(rows[#rows].kind, "buff", "a buff timer row")
+	w.printed = {}
+	add.set("424242")
+	H.ok(H.printed(w, "424242"), "an ID with no spell: it says so")
+end)
+
+H.test("Your class: a Shaman's Flame Shock cooldown bar and debuff bar each keep their own look and texture tip (TICK-0218 review)", function()
+	local w = PanelWorld("SHAMAN")
+	local ns, T = w.ns, w.ns.TEXT[0]
+	ns.KnownSpell = function() return true end
+	ns.ClassDB().timerBars = { ["Flame Shock"] = true }
+	ns.AddMoreSpellRows()
+	local cd, dot
+	for _, r in ipairs(w.pages["Your class"]) do
+		if r.grid and r.name == "Flame Shock" then
+			if r.kind == "dot" then dot = r else cd = r end
+		end
+	end
+	H.ok(cd and dot, "a cooldown row and a debuff row")
+	H.eq(cd.look.id, ns.TimerLookId("Flame Shock"), "the cooldown bar's look")
+	H.eq(dot.look.id, ns.DebuffTimerLookId("Flame Shock"), "the debuff bar's own look")
+	H.ok(cd.look.id ~= dot.look.id, "two looks")
+	H.eq(dot.look.tip, T["opt.dot.bar.tip"], "the debuff's texture tip")
+	H.eq(cd.look.tip, T["opt.cd.bar.tip"], "the cooldown's texture tip")
+end)
+
+H.test("Your class: Add a buff timer adds only on Enter; a click elsewhere or the row going away adds nothing (TICK-0275 review)", function()
+	local w = PanelWorld("PALADIN")
+	local ns = w.ns
+	ns.KnownSpell = function(spell) return spell == "Seal of Righteousness" end
+	ns.AddMoreSpellRows()
+	local data
+	for _, r in ipairs(w.pages["Your class"]) do
+		if r.textSetting and r.enterOnly then data = r end
+	end
+	H.ok(data, "the Add a buff timer row")
+	local setting, variable = data.textSetting, "HUDini_class_bufftimer_add"
+	local v = w.vars[variable]
+	local repaint = {}
+	rawset(setting, "GetVariable", function() return variable end)
+	rawset(setting, "GetValue", function() return v.get() end)
+	rawset(setting, "SetValue", function(_, value)
+		if v.get() ~= value then v.set(value) end
+		for _, fn in ipairs(repaint) do fn() end
+	end)
+	local frame = w:Frame(nil, w.env.UIParent)
+	frame.Init, frame.Release = function() end, function() end
+	frame.cbrHandles = { SetOnValueChangedCallback = function(_, var, fn)
+		if var == variable then repaint[#repaint + 1] = fn end
+	end }
+	local oldCreate = w.env.CreateFrame
+	w.env.CreateFrame = function(...)
+		local f = oldCreate(...)
+		if select(4, ...) == "InputBoxTemplate" then
+			f.SetMaxLetters, f.SetCursorPosition = function() end, function() end
+			-- As the game: losing the focus fires only for a box that has it.
+			f.SetFocus = function(self) self.focused = true end
+			f.ClearFocus = function(self)
+				if not self.focused then return end
+				self.focused = false
+				local lost = self:GetScript("OnEditFocusLost")
+				if lost then lost(self) end
+			end
+		end
+		return f
+	end
+	data.init.InitFrame(data.init, frame)
+	w.env.CreateFrame = oldCreate
+	local box = frame.hudiniTextBox
+	H.eq(box:GetText(), "", "the box starts empty")
+	-- Typed, then a click elsewhere.
+	w.printed = {}
+	box:SetFocus()
+	box:SetText("Blessing of Mi")
+	box:ClearFocus()
+	H.eq(ns.ClassDB().buffBars, nil, "focus lost: nothing added")
+	H.ok(not H.printed(w, "Blessing of Mi"), "and nothing said")
+	H.eq(box:GetText(), "", "the box empties")
+	-- Typed, then the row goes to another page (the panel's reset).
+	box:SetFocus()
+	box:SetText("Blessing of Mi")
+	data.init.Resetter(data.init, frame)
+	H.eq(ns.ClassDB().buffBars, nil, "the row reset: nothing added")
+	-- Typed, then Enter.
+	data.init.InitFrame(data.init, frame)
+	box:SetFocus()
+	box:SetText("Blessing of Might")
+	box:GetScript("OnEnterPressed")(box)
+	H.eq(ns.GetBuffBar("Blessing of Might"), true, "Enter: added, its bar on")
+	H.ok(H.printed(w, "Buff timer added: Blessing of Might."), "and said")
+	H.eq(box:GetText(), "", "the box empties for the next one")
+	local n = 0
+	for _ in pairs(ns.ClassDB().buffBars) do n = n + 1 end
+	H.eq(n, 1, "added once, not again on the focus lost after Enter")
 end)

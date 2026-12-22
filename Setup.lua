@@ -374,6 +374,9 @@ local ALERTS = {
 	{ key = "dispel",    row = "warnDispel",     text = "setup.class.dispel" },
 	{ key = "purge",     row = "showPurgeable",  text = "setup.class.purge" },
 	{ key = "keepUp",    row = "warnKeepUp",     text = "setup.class.keepUp" },
+	-- The shield (TICK-0260): a Mage's Ice Barrier or Mana Shield, its own
+	-- row. A shield the keepUp line names already is said there, once.
+	{ key = "shield",    row = "warnShield",     text = "setup.class.shield" },
 	-- The buffs tracked from the start (TICK-0204, TICK-0209): Arcane
 	-- Intellect and the armor for a Mage. They show by the health bar with
 	-- the tracked buff alert, so its row turns the line on.
@@ -432,7 +435,7 @@ function ns.SetupAlertLines()
 		local known = {}
 		for _, spell in ipairs(spells) do
 			local name = SpellName(spell)
-			if alert.key == "trackBuff" and covered and SameGroup(covered, name) then
+			if (alert.key == "trackBuff" or alert.key == "shield") and covered and SameGroup(covered, name) then
 				name = nil
 			end
 			if name then
@@ -506,7 +509,9 @@ local function SoundBox()
 		checked = function() return ns.GetKeepUpSoundChoice() ~= "off" end,
 		enabled = function()
 			local db = DB()
-			return db.showHealth and (db.warnOwnBuff or db.warnKeepUp) and true or false
+			-- The shield row counts only with a shield list (TICK-0260).
+			local shield = db.warnShield and ns.ClassDefault("shield") ~= nil
+			return db.showHealth and (db.warnOwnBuff or db.warnKeepUp or shield) and true or false
 		end,
 		click = function()
 			-- The choice, not its key: a check puts back its volume too.
@@ -557,7 +562,7 @@ local function Names(key)
 end
 
 -- Step 7's boxes, in order: up to four bells, then the buff sound when the
--- class file has keepUp or starts the sound on (keepUpSoundOn: a Priest has
+-- class file has keepUp or shield (TICK-0260) or starts the sound on (keepUpSoundOn: a Priest has
 -- no keepUp, and its sound is for a tracked buff), then a missing item for
 -- each row whose spell you know (TICK-0182). A bell is only for a known
 -- spell of the class file's readyAlert (TICK-0201): those in readyAlertOn
@@ -576,7 +581,8 @@ function ns.SetupClassBoxes()
 			if (startsOn[name] == true) == first and #list < MAX_BELLS then list[#list + 1] = BellBox(name) end
 		end
 	end
-	if ns.ClassDefault("keepUp") ~= nil or ns.ClassDefault("keepUpSoundOn") == true then
+	if ns.ClassDefault("keepUp") ~= nil or ns.ClassDefault("shield") ~= nil
+		or ns.ClassDefault("keepUpSoundOn") == true then
 		list[#list + 1] = SoundBox()
 	end
 	for _, row in ipairs(ns.MissingItemRows()) do

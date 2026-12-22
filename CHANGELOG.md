@@ -6,6 +6,81 @@ What changed in each version of HUDini, for players. The format follows
 features, and a new patch version fixes them. `/hud version` tells you
 which version you have.
 
+## [0.33.0] - 2026-12-22
+
+### Added
+
+- Remind me of my shield, on the Alerts page: in a fight, a Mage with no
+  Ice Barrier or Mana Shield on sees the one to cast by the health bar.
+  It is on at the start. If you turned off Remind me of my combat buff,
+  it starts off too.
+- Pull spell range, on the Your class page: pick the spell you start a
+  fight with, then a sound for when your target comes in range of it and
+  another for when it goes out of range. Out of combat only. The pull
+  spell starts as None and both sounds start off.
+- Sell marks in your bags, under Bag cleanup at the end of the Game frames page: a copper
+  edge on white (common) armor and weapons, and a rose edge on soulbound
+  armor and weapons your class cannot use, that are not your armor type,
+  or that are no upgrade in item level or stats. Shirts,
+  tabards, cosmetic items, items with no sell price, items in an
+  equipment set, and the tools of a profession you have get no edge.
+  Both are on at the start.
+- Delete lowest value item, a button beside your bags: a trash can
+  icon, crossed out in red. Hover over it to see its name. One click deletes
+  the bag slot of gray items worth least (the sell price times the
+  stack), at once and never in a fight. Its tooltip also names the next
+  one, its value and the value of all your gray items. The icon turns
+  gray when there is nothing to delete and in a fight. "Show the Delete
+  lowest value item button" under Bag cleanup hides it; it starts shown.
+
+- Execute spells, on the Your class page, after Cooldowns: a Warrior's
+  Execute and a Paladin's Hammer of Wrath glow on the HUD while you can
+  use them on your target, which is when its health is low. Pick a sound
+  too, if you like: it plays once each time the spell becomes usable, and
+  Voice: Execute is its default. The glow starts on and the sound starts
+  off. A spell shows here once you know it.
+- Your debuffs, on the Your class page, after Cooldowns: for each debuff
+  you put on an enemy (Serpent Sting, Corruption, Shadow Word: Pain,
+  Rend and more), pick a Missing glow, a Timer bar and a Sound. The
+  timer bar shows the time your debuff has left on your target, in a
+  fight too. The glow lights the spell's icon while your enemy target
+  lacks your debuff, and the sound plays when it ends. In a fight the
+  glow and sound work only for a debuff the game's Cooldown Manager
+  tracks. All start off.
+- Buff timers, on the Your class page, after Your debuffs: a Timer bar
+  for a buff on you, with the time it has left, in a fight too. Each
+  class gets its own buffs (a Paladin's seals and Righteous Fury, a
+  Shaman's Lightning Shield) and every buff HUDini saw you cast. Type
+  any other buff's name or spell ID in Add a buff timer. All start off.
+- Mute emote voices, under Advanced and Game sounds on the Game frames
+  page: player emotes such as /train, /silly, /flirt, /roar and /charge
+  make no sound, for every race, yours and other players'. The chat text
+  and the animation stay. It starts off.
+
+### Changed
+
+- Remind me of my combat buff no longer shows a Mage's shield: the
+  shield has its own reminder now. A Mage's combat buff starts as None
+  and the row stays gray until you pick one on the Your class page.
+
+### Fixed
+
+- Your cast bar now shows for every cast, also out of a fight while the
+  main HUD is hidden when idle: a craft, your hearthstone or a mount. The
+  icon grid and your other bars stay hidden. With the default settings,
+  a cast in a fight shows as before.
+- Pull spell, on the Your class page, now lists a Hunter's shots and
+  stings, such as Arcane Shot and Serpent Sting, and a Warrior's Charge
+  and Throw. Melee strikes, such as Raptor Strike and Wing Clip, and
+  Tame Beast are no longer in the list. A shot cannot be cast on a
+  target that is too close, so walking that close plays the out of range
+  sound.
+- The Ready glow and Timer bar boxes on a Cooldowns row check and
+  uncheck on every click again: the spell name's hover no longer covers
+  them.
+- The Your class, Alerts, Feed and Game frames pages no longer show an
+  empty Advanced heading.
+
 ## [0.32.0] - 2026-11-27
 
 ### Added

@@ -60,6 +60,9 @@ ns.RegisterClass("DRUID", {
 		{ key = "giftReagent", needs = { "Gift of the Wild" },
 		  items = { 17021, 17026 } },
 	},
+	-- Your debuffs on the target (TICK-0218, D-058). All start off.
+	debuffs = { "Moonfire", "Insect Swarm", "Faerie Fire", "Faerie Fire (Feral)", "Rake", "Rip",
+		"Demoralizing Roar" },
 	ids = {
 		["Bash"]                  = 5211,
 		["Remove Curse"]          = 2782,
@@ -73,5 +76,12 @@ ns.RegisterClass("DRUID", {
 		["Challenging Roar"]      = 5209,
 		["Dash"]                  = 1850,
 		["Thorns"]                = 467,
+		["Moonfire"] = 8921,
+		["Insect Swarm"] = 5570,
+		["Faerie Fire"] = 770,
+		["Faerie Fire (Feral)"] = 16857,
+		["Rake"] = 1822,
+		["Rip"] = 1079,
+		["Demoralizing Roar"] = 99,
 	},
 })

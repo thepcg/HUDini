@@ -77,6 +77,9 @@ local SHAPE = {
 	keepUp = function(v)
 		if not IsList(v) then return "not a list of spell names" end
 	end,
+	shield = function(v) -- TICK-0260
+		if not IsList(v) then return "not a list of spell names" end
+	end,
 	resource = function(v)
 		if type(v) ~= "table" then return "not a table" end
 		local function One(e)
@@ -110,6 +113,18 @@ local SHAPE = {
 		if not IsList(v) then return "not a list of spell names" end
 	end,
 	readyAlertOn = function(v)
+		if not IsList(v) then return "not a list of spell names" end
+	end,
+	-- TICK-0218: your debuffs on the target (DebuffWatch.lua).
+	debuffs = function(v)
+		if not IsList(v) then return "not a list of spell names" end
+	end,
+	-- TICK-0280: spells usable only on a low-health target (Alerts.lua).
+	execute = function(v)
+		if not IsList(v) then return "not a list of spell names" end
+	end,
+	-- TICK-0282: names never offered as the pull spell (Alerts.lua).
+	notPull = function(v)
 		if not IsList(v) then return "not a list of spell names" end
 	end,
 	keepUpSoundOn = function(v)

@@ -58,7 +58,7 @@ Message timers can pause during combat, giving you time to read afterward. New m
 
 ### Room to breathe
 
-Keep the original game displays you like. Hide the ones HUDini replaces. You can also make bag buttons, menu buttons, and the minimap appear only on hover, or temporarily move and resize supported game windows. In your bags, a green +N can mark gear your class can wear now when its item level beats what you wear in that slot, and a gold + when its stat changes add up to a gain.
+Keep the original game displays you like. Hide the ones HUDini replaces. You can also make bag buttons, menu buttons, and the minimap appear only on hover, or temporarily move and resize supported game windows. In your bags, a green +N can mark gear your class can wear now when its item level beats what you wear in that slot, and a gold + when its stat changes add up to a gain. Sell marks, on from the start, edge the gear you may want to sell to a vendor: copper for white (common) armor and weapons, rose for soulbound gear your class cannot use, that is not your armor type, or that is no upgrade. The tools of a profession you have get no edge. A "Delete lowest value item" button beside your bags deletes the bag slot of gray items worth least, one slot per click.
 
 These conveniences are **off until you choose them**. HUDini does not hide the game's action bars for you.
 
@@ -140,7 +140,7 @@ Open settings with `/hud` or through **Options > AddOns > HUDini**. Common choic
 | **Alerts** | Class ability alerts and other reminders; sound alerts for combat start and end, low health, low mana, and honorable kills. |
 | **Your class** | Abilities used for interrupts, dispels, enemy-buff removal, and combat-buff reminders; the ammo alert; the pet alert for Hunters and Warlocks; the resource to track; learned buffs; a sound for each class alert; the class resource bar's texture; and a ready glow, a timer bar with its texture, and a sound with its volume for each cooldown you pick. Choices are shared by characters of that class. |
 | **Feed** | Event types, larger announcements, optional hints, appearance, message timing, and filters. |
-| **Game frames** | Original displays, hover behavior, bag upgrade numbers, movable windows, the date and time on chat lines, a ring around your cursor, and a mute for each of your character's error voice lines. |
+| **Game frames** | Original displays, hover behavior, bag upgrade numbers, sell marks and the gray item button, movable windows, the date and time on chat lines, a ring around your cursor, a mute for player emote sounds, and a mute for each of your character's error voice lines. |
 
 A grayed-out setting needs another choice enabled, a different layout, or a suitable class ability. Its tooltip explains the requirement. The page's **Defaults** button restores that page's settings.
 

@@ -43,13 +43,13 @@ local DIR = "Interface\\AddOns\\HUDini\\Media\\Sounds\\"
 -- The list and the volume stops
 --------------------------------------------------------------------------------
 
-H.test("The list has the 8 game sounds, then the 24 voices", function()
+H.test("The list has the 8 game sounds, then the 26 voices", function()
 	local _, ns = World()
 	local keys = ns.SoundKeys()
-	H.eq(#keys, 32)
+	H.eq(#keys, 34)
 	H.eq(keys[1], "readyCheck")
 	H.eq(keys[9], "voiceBlocked")
-	H.eq(keys[32], "voiceWarning")
+	H.eq(keys[34], "voiceWarning")
 	keys[1] = "changed"
 	H.eq(ns.SoundKeys()[1], "readyCheck", "a copy")
 	H.ok(ns.IsSoundKey("voiceKick"))
@@ -302,7 +302,7 @@ H.test("The list shows Off, then every sound, in one scrolling column", function
 	local p = Picker(w, ns, "coins")
 	local root = Root()
 	ns.SoundMenu(p, root)
-	H.eq(#root.rows, 33)
+	H.eq(#root.rows, 35)
 	H.eq(root.rows[1].value, "off")
 	H.eq(root.rows[1].text, "Off")
 	H.eq(root.rows[2].value, "readyCheck")
@@ -317,7 +317,7 @@ H.test("Without withOff the list has no Off row", function()
 	local p = Picker(w, ns, "coins", { withOff = false })
 	local root = Root()
 	ns.SoundMenu(p, root)
-	H.eq(#root.rows, 32)
+	H.eq(#root.rows, 34)
 	H.eq(ns.PickSound(p, "off"), false)
 end)
 

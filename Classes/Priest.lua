@@ -74,6 +74,8 @@ ns.RegisterClass("PRIEST", {
 		{ key = "lightFeather", needs = { "Levitate" },
 		  items = { 17056 }, on = false },        -- Light Feather
 	},
+	-- Your debuffs on the target (TICK-0218, D-058). All start off.
+	debuffs = { "Shadow Word: Pain", "Vampiric Embrace", "Devouring Plague" },
 	-- Forever spell IDs (rank 1), for non-English clients.
 	-- locale: skip the game's spell names
 	ids = {
@@ -85,6 +87,9 @@ ns.RegisterClass("PRIEST", {
 		["Dark Sacrifice"] = 1277324, ["Shadowguard"] = 18137,
 		["Prayer of Fortitude"] = 21562, ["Prayer of Spirit"] = 27681,
 		["Prayer of Shadow Protection"] = 27683, ["Levitate"] = 1706,
+		["Shadow Word: Pain"] = 589,
+		["Vampiric Embrace"] = 15286,
+		["Devouring Plague"] = 2944,
 	},
 	-- locale: end
 })

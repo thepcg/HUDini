@@ -20,7 +20,7 @@ local NAMES = { [324] = "Lightning Shield", [11426] = "Ice Barrier", [1463] = "M
 	[20154] = "Seal of Righteousness", [168] = "Frost Armor", [7302] = "Ice Armor",
 	[52127] = "Water Shield", [13165] = "Aspect of the Hawk", [13163] = "Aspect of the Monkey",
 	[5118] = "Aspect of the Cheetah", [13159] = "Aspect of the Pack",
-	[467] = "Thorns", [783] = "Travel Form", [5487] = "Bear Form" }
+	[467] = "Thorns", [783] = "Travel Form", [5487] = "Bear Form", [1459] = "Arcane Intellect" }
 
 local function World(opts)
 	opts = opts or {}
@@ -1040,6 +1040,7 @@ H.test("your own buff with two names: the game's sound with one on, none with bo
 	w.known = { [324] = true, [1463] = true }
 	ns.ClassDB().keepUpSound = true
 	w.env.HUDiniDB.warnKeepUp = false -- the class's own list: not this test
+	w.env.HUDiniDB.warnShield = false -- nor its shield list (TICK-0260)
 	w.env.HUDiniDB.auraMap = { ["Lightning Shield"] = { "Mana Shield" } }
 	ns.ClassDB().auraSpellIDs = { ["Lightning Shield"] = { [324] = true }, ["Mana Shield"] = { [1463] = true } }
 	On(w, 324)
@@ -1756,4 +1757,73 @@ H.test("the form read throws: Thorns still counts as missing, and the next pass 
 	w.env.C_Spell.GetSpellName = name
 	ns.UpdateBuffMissing()
 	H.eq(ns.missingBuffID, nil, "the form read again: Travel Form, no icon")
+end)
+
+-- TICK-0260: DK's own Mage, with the saved combat buff pick { "Arcane
+-- Intellect" }. The shields are a list of their own: Arcane Intellect, an
+-- armor and a shield each get a watch, and all three icons show at once in
+-- a fight with none of them on. The real Mage class file.
+H.test("DK's Mage: Arcane Intellect, an armor and a shield, three icons at once", function()
+	local w, ns = World({ class = { "MAGE", "Mage" } })
+	w.known = { [1459] = true, [168] = true, [1463] = true }
+	local db = w.env.HUDiniDB
+	db.warnOwnBuff, db.warnKeepUp = true, true
+	local mine = ns.ClassDB()
+	mine.keepUp = { "Arcane Intellect" }
+	mine.buffSpells = { ["Arcane Intellect"] = 3600, ["Frost Armor"] = 1800 }
+	mine.auraSpellIDs = { ["Arcane Intellect"] = { [1459] = true }, ["Frost Armor"] = { [168] = true },
+		["Mana Shield"] = { [1463] = true } }
+	ns.HUDini.spells = {}
+	ns.UpdateIconAuras()
+	ns.UpdateBuffMissing()
+	H.eq(#w.boxes, 3, "three watches")
+	local on = {}
+	for _, box in ipairs(w.boxes) do
+		for id in pairs(box.ids) do on[id] = box end
+	end
+	H.ok(on[1459] and on[168] and on[1463], "Arcane Intellect, the armor and the shield")
+	H.ok(on[1459] ~= on[168] and on[168] ~= on[1463] and on[1459] ~= on[1463], "a watch each")
+	StartFight(w)
+	H.eq(Seen(w, ns, on[1459]), true, "the Arcane Intellect icon")
+	H.eq(Seen(w, ns, on[168]), true, "the armor icon")
+	H.eq(Seen(w, ns, on[1463]), true, "the shield icon")
+	H.eq(ns.BuffWatchSpots(), 3, "three spots")
+	On(w, 1463)
+	GameSizes(w)
+	H.eq(Seen(w, ns, on[1463]), false, "Mana Shield cast in the fight: its icon goes")
+	H.eq(Seen(w, ns, on[1459]), true, "the others stay")
+	H.eq(Seen(w, ns, on[168]), true)
+end)
+
+H.test("the shield watch is out of a fight only when its row is off", function()
+	local w, ns = World({ class = { "MAGE", "Mage" } })
+	w.known = { [1463] = true }
+	w.env.HUDiniDB.warnShield = false
+	ns.ClassDB().auraSpellIDs = { ["Mana Shield"] = { [1463] = true } }
+	ns.HUDini.spells = {}
+	ns.UpdateIconAuras()
+	ns.UpdateBuffMissing()
+	for _, box in ipairs(w.boxes) do
+		H.ok(not (box.ids or {})[1463], "Remind me of my shield off: no shield watch")
+	end
+end)
+
+-- Review finding 5: one rule for "one icon for one buff". A combat buff
+-- pick of Mana Shield warns for the shields: no shield watch, even when
+-- Mana Shield's IDs are not read yet (no keep-up watch to cover it).
+H.test("a combat buff pick of Mana Shield: no shield watch, the combat buff warns", function()
+	local w, ns = World({ class = { "MAGE", "Mage" } })
+	w.known = { [11426] = true, [1463] = true }
+	w.env.HUDiniDB.warnKeepUp = true
+	ns.ClassDB().keepUp = { "Mana Shield" }
+	ns.ClassDB().auraSpellIDs = { ["Ice Barrier"] = { [11426] = true } }
+	ns.HUDini.spells = {}
+	ns.UpdateIconAuras()
+	ns.UpdateBuffMissing()
+	for _, box in ipairs(w.boxes) do
+		H.ok(not (box.ids or {})[11426], "no Ice Barrier watch")
+	end
+	H.eq(ns.KeepUpHasShield(), true, "the combat buff list names a shield")
+	w.env.HUDiniDB.warnKeepUp = false
+	H.eq(ns.KeepUpHasShield(), false, "the combat buff reminder off: the shield's own again")
 end)

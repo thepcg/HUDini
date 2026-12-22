@@ -636,7 +636,7 @@ end)
 -- row names its SOUNDKIT constant; the IDs below are the game's
 -- (Blizzard_SharedXML/Mainline/SoundKitConstants.lua), so a typo or a file
 -- ID fails here. A new sound adds its constant here too.
-local VOICE_COUNT = 24 -- HUDini's voice sounds (TICK-0230, TICK-0244), after the game's
+local VOICE_COUNT = 26 -- HUDini's voice sounds (TICK-0230, TICK-0244, TICK-0264), after the game's
 local SOUNDKIT_IDS = {
 	READY_CHECK = 8960, RAID_WARNING = 8959, MAP_PING = 3175, TELL_MESSAGE = 3081,
 	RAID_BOSS_EMOTE_WARNING = 12197, ALARM_CLOCK_WARNING_2 = 12867,
@@ -687,11 +687,11 @@ H.test("alert sounds: the buff-missing sound gives the picked row's file", funct
 	H.eq(ns.MissingSoundFile(), nil, "off: none")
 end)
 
--- TICK-0230 (D-050): DK's 16 voice clips, 24 since TICK-0244, after the game's sounds, played
--- by path with PlaySoundFile on the Master channel.
+-- TICK-0230 (D-050): DK's 16 voice clips, 24 since TICK-0244, 26 since TICK-0264, after the
+-- game's sounds, played by path with PlaySoundFile on the Master channel.
 local VOICES = { "Blocked", "Buff", "Combat", "Curse", "Disease", "Dodge", "Enrage", "Execute",
-	"FadingSoon", "Gotem", "Health", "Kick", "Magic", "Mana", "Parried", "Poison", "Purge", "Ready",
-	"Safe", "Shield", "Shock", "Silenced", "Stab", "Warning" }
+	"FadingSoon", "Gotem", "Health", "InRange", "Kick", "Magic", "Mana", "OutOfRange", "Parried",
+	"Poison", "Purge", "Ready", "Safe", "Shield", "Shock", "Silenced", "Stab", "Warning" }
 local function VoicePath(name) return "Interface\\AddOns\\HUDini\\Media\\Sounds\\" .. name .. ".ogg" end
 
 -- w.files logs each PlaySoundFile as "path@channel"; w.noFile[path]: the

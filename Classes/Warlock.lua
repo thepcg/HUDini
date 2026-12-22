@@ -102,6 +102,10 @@ ns.RegisterClass("WARLOCK", {
 		sacrifice = { "Burning Wish", "Fel Stamina", "Touch of Shadow", "Fel Energy" },
 		buffs = { "Soul Link" },
 	},
+	-- Your debuffs on the target (TICK-0218, D-058): the damage over time
+	-- spells, then the curses. All start off.
+	debuffs = { "Corruption", "Curse of Agony", "Immolate", "Siphon Life", "Curse of the Elements",
+		"Curse of Shadow", "Curse of Recklessness", "Curse of Weakness", "Curse of Tongues" },
 	-- Forever IDs, rank 1: [FA] for Demon Skin, Demon Armor, Death Coil,
 	-- Inferno, Create Healthstone, Create Soulstone, Soulstone Resurrection,
 	-- the five summons and Soul Link; [TF] for the rest. Create
@@ -119,5 +123,14 @@ ns.RegisterClass("WARLOCK", {
 		["Summon Imp"] = 688, ["Summon Succubus"] = 712,
 		["Summon Incubus"] = 713, ["Summon Felhunter"] = 691,
 		["Soul Link"] = 19028,
+		["Corruption"] = 172,
+		["Curse of Agony"] = 980,
+		["Immolate"] = 348,
+		["Siphon Life"] = 18265,
+		["Curse of the Elements"] = 1490,
+		["Curse of Shadow"] = 17862,
+		["Curse of Recklessness"] = 704,
+		["Curse of Weakness"] = 702,
+		["Curse of Tongues"] = 1714,
 	},
 })

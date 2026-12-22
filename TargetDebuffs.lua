@@ -60,6 +60,25 @@ local _, ns = ...
 
 	Each row is a module (Modules.lua): on while its setting and its health
 	bar (the target's, or yours) are on.
+
+	A debuff on you that you can remove now gets a red edge (TICK-0268),
+	the red of the "cast it" icons left of the bar. The game draws it too:
+	each icon of the row beside your bars gets one more texture, handed to
+	the icon's AddDispelTypeTexture with a map from debuff type to the edge
+	(CustomAuraButton.lua: the CustomAsset style; a type not in the map, or
+	a debuff with no type, draws nothing). The game looks up the aura's
+	type itself, a type a fight hides too, so HUDini still reads no aura
+	and guesses nothing. HUDini only says which types are in the map: those
+	your class's dispel list names (Classes\<Class>.lua) with the spell
+	known (Alerts.lua's check, the one the dispel voice asks), while Dispel
+	alert is on. Not the game's RAID filter as the row's filter: that would
+	hide every other debuff on you.
+
+	While your auras are secret (a fight, and more) the game closes each
+	icon to HUDini (DenyTaintedAccessWhenAurasAreSecret). So the map is
+	given only while they are not; a change in a fight waits for its end.
+	That is why your race's ability (Stoneform) is not in the map: in a
+	fight the map could not follow its cooldown. Racial alert covers it.
 ]]
 
 local HUDini = ns.HUDini
@@ -126,6 +145,89 @@ local function DressNow(icon)
 	local count = icon:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, 0)
 	Try(icon, "SetApplicationCount", count, {})
+end
+
+--------------------------------------------------------------------------------
+-- The red edge on a debuff you can remove now (TICK-0268, see the top)
+--------------------------------------------------------------------------------
+
+-- The "cast it" icons' red (Alerts.lua MISSING_COLOR), as a full square
+-- under the icon and a pixel past it on each side.
+local EDGE_COLOR = { 0.85, 0.15, 0.10, 1 }
+local EDGE_ASSET = "Interface\\Buttons\\WHITE8X8" -- locale: skip a texture path
+
+-- True while the game closes the row's icons to HUDini: in a fight, or
+-- while your auras are secret (DenyTaintedAccessWhenAurasAreSecret,
+-- CustomAuraContainer.lua).
+local function Closed()
+	return InCombatLockdown() or (ns.AurasHidden ~= nil and ns.AurasHidden())
+end
+
+-- A spell of yours, by name or ID: its ID when you know it, else nil.
+local function KnownID(spell)
+	local id = ns.SpellID(spell)
+	if id and _G.IsPlayerSpell and _G.IsPlayerSpell(id) then return id end
+	return nil
+end
+
+-- The debuff types you can remove now, sorted, and their key ("" for none).
+-- The class part asks Alerts.lua's own check (ns.KnownSpell: your spell or
+-- your pet's), the one the dispel voice asks: whenever the voice plays for
+-- a type, that type is in the map (DK, TICK-0268).
+local function CureTypes()
+	local db = HUDiniDB
+	local set = {}
+	if db and db.warnDispel then
+		local dispel = ns.ClassValue("dispel")
+		local Known = ns.KnownSpell or KnownID
+		if type(dispel) == "table" then
+			for dispelType, spell in pairs(dispel) do
+				if Known(spell) then set[dispelType] = true end
+			end
+		end
+	end
+	local list = {}
+	for dispelType in pairs(set) do list[#list + 1] = dispelType end
+	table.sort(list)
+	return list, table.concat(list, ",")
+end
+
+-- The options for the icon's dispel type texture: the edge for each type
+-- in the list, nothing for any other type or a debuff with no type. nil
+-- when the client has no such style.
+local function EdgeOptions(list)
+	local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
+	if not (styles and styles.CustomAsset and CreateColor) then return nil end
+	local assets, colors = {}, {}
+	for _, dispelType in ipairs(list) do
+		assets[dispelType] = { asset = EDGE_ASSET }
+		colors[dispelType] = CreateColor(unpack(EDGE_COLOR))
+	end
+	return {
+		style = styles.CustomAsset,
+		showWhenHarmful = true,
+		customDispelAssetMap = assets,
+		customDispelColorMap = colors,
+	}
+end
+
+-- The edge texture of one icon, made once: under the icon's art, a pixel
+-- past it on each side. The game shows, hides and colors it.
+local function MakeEdge(icon)
+	local edge = icon:CreateTexture(nil, "BACKGROUND")
+	edge:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+	edge:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+	return edge
+end
+
+-- Give the icon its edge with these options: out first, as the game adds
+-- a texture only once, then in again. Adding it redraws the icon.
+-- True when the icon took it; false when the game refused, or the icon
+-- has no such setter now (tried again at the next change).
+local function GiveEdge(icon, edge, options)
+	local ok = Try(icon, "RemoveDispelTypeTexture", edge)
+	if options then ok = Try(icon, "AddDispelTypeTexture", edge, options) end
+	return ok
 end
 
 -- How the game lays out a row's icons. Each icon takes the height of an
@@ -246,9 +348,18 @@ local function Live(r)
 	return r.M.enabled and (not r.side or body:IsShown())
 end
 
+-- A setting changed: Dispel alert on or off changes the map now.
+hooksecurefunc(HUDini, "Apply", function() -- locale: skip a method name
+	for _, r in ipairs(rows) do
+		if r.updateEdges and r.row and r.M.enabled then pcall(r.updateEdges) end
+	end
+end)
+
 local function FollowBody(on)
 	for _, r in ipairs(rows) do
 		if r.side and r.row and r.M.enabled then
+			-- A switch turned on or off since: the edge map is up to date.
+			if on and r.updateEdges then pcall(r.updateEdges) end
 			Try(r.row, "SetEnabled", on)
 			if on then Try(r.row, "UpdateAllAuras") end
 		end
@@ -279,8 +390,42 @@ local function AuraRow(spec)
 	-- waiting: a start or a move waits out the fight.
 	-- hideWaiting: an off in a fight; the hide waits for its end.
 	-- side: beside your bars, out of the stack, following the body.
-	local r = { M = M, icons = {}, group = spec.group, side = spec.side }
+	-- edges: each icon's red edge texture (spec.edge, TICK-0268).
+	-- edgeKey, edgeOptions: the types in the edge map, and its options.
+	-- given: the edgeKey each icon took last.
+	local r = { M = M, icons = {}, group = spec.group, side = spec.side, edges = {}, given = {} }
 	rows[#rows + 1] = r
+
+	-- One icon takes the map as it is now, if it has not yet. Never while
+	-- your auras are secret: the game closes the icon to HUDini then, and
+	-- the icon stays as it was until the next try.
+	local function EdgeOn(icon)
+		if r.given[icon] == r.edgeKey or Closed() then return end
+		local edge = r.edges[icon]
+		if not edge then
+			local ok, made = pcall(MakeEdge, icon)
+			if not (ok and made) then return end
+			edge = made
+			r.edges[icon] = edge
+		end
+		-- A refused give may have taken the old edge off already: the icon
+		-- then holds no map, and the next change gives it again whatever
+		-- the key (false never equals a key).
+		local ok, took = pcall(GiveEdge, icon, edge, r.edgeOptions)
+		r.given[icon] = (ok and took) and r.edgeKey or false
+	end
+
+	-- The types now, and each icon that has not taken them takes the map.
+	-- Called on each change that can change them, and when your auras read
+	-- again, for a change that waited.
+	local function UpdateEdges()
+		if not spec.edge then return end
+		local list, key = CureTypes()
+		if key ~= r.edgeKey then
+			r.edgeKey, r.edgeOptions = key, EdgeOptions(list)
+		end
+		for _, icon in ipairs(r.icons) do EdgeOn(icon) end
+	end
 
 	-- The game's own code calls this, maybe in a fight: an error here
 	-- would be a Lua error from the game's row. A part that fails is left
@@ -288,6 +433,10 @@ local function AuraRow(spec)
 	local function Dress(icon)
 		r.icons[#r.icons + 1] = icon
 		pcall(DressNow, icon)
+		-- The row makes its first icons inside AddAuraGroup (Build), before
+		-- Start works out the map (edgeKey nil: EdgeOn does nothing yet);
+		-- Start gives it to them. An icon made later takes the map as it is.
+		if spec.edge then EdgeOn(icon) end
 	end
 
 	local function Missing(f)
@@ -346,6 +495,11 @@ local function AuraRow(spec)
 		end
 	end
 
+	-- The row is made out of a fight only. Secret auras out of a fight do
+	-- not stop it (review-board, TICK-0270): the game dresses each icon
+	-- before it locks it (Blizzard_AuraContainerFrameProviders.lua,
+	-- CreateFrame: initializeFrame, then ApplyAccessRestrictions), so
+	-- DressNow is never refused, and the row exists to show those auras.
 	local function Start()
 		if r.row == nil and InCombatLockdown() then
 			r.waiting = true
@@ -353,6 +507,7 @@ local function AuraRow(spec)
 		end
 		if not Build() then return end
 		r.hideWaiting = nil
+		UpdateEdges()
 		Try(r.row, "SetUnit", spec.unit)
 		if r.side then Try(r.row, "SetAlpha", body:GetAlpha()) end
 		if InCombatLockdown() then
@@ -367,10 +522,32 @@ local function AuraRow(spec)
 
 	-- "player" never changes its unit: only the target needs this.
 	if spec.unit == "target" then M:On("PLAYER_TARGET_CHANGED", Follow) end
-	M:On("PLAYER_REGEN_ENABLED", function()
-		if not r.waiting then return end
-		r.waiting = nil
-		Start()
+	-- The edge's types change as you learn a spell, and as a pet comes or
+	-- goes or learns a spell. A map that waited for your auras to read is
+	-- given when they do: at the fight's end, or when the game lifts its
+	-- restriction.
+	if spec.edge then
+		M:On({ "SPELLS_CHANGED", "PET_BAR_UPDATE" }, UpdateEdges)
+		M:On("UNIT_PET", UpdateEdges, "player")
+		r.updateEdges = UpdateEdges
+	end
+	-- A start that waited for a fight's end, else a map that waited for
+	-- your auras to read: at the fight's end, or when the game lifts its
+	-- restriction (EdgeOn waits again while the icons are still closed).
+	local function Reopen()
+		if r.waiting then
+			r.waiting = nil
+			Start()
+		elseif r.row then
+			UpdateEdges()
+		end
+	end
+	M:On("PLAYER_REGEN_ENABLED", Reopen)
+	-- The event comes before a restriction is on, or after it is off
+	-- (RestrictedActionsDocumentation.lua): at a start the state still
+	-- reads the old way (TICK-0159, Auras.lua). Look a frame later.
+	M:On("ADDON_RESTRICTION_STATE_CHANGED", function()
+		M:After(0, Reopen)
 	end)
 
 	function M:OnEnable()
@@ -429,6 +606,7 @@ ns.PlayerDebuffRow = AuraRow({
 	needs = "showHealth", -- locale: skip a setting key
 	unit = "player", -- locale: skip a unit
 	side = true,
+	edge = true, -- a red edge on a debuff you can remove now (TICK-0268)
 	group = "onyou", -- locale: skip a group name
 	filter = "HARMFUL", -- every harmful aura on you; locale: skip an aura filter
 	note = "debug.playerDebuffs.missing",

@@ -40,7 +40,11 @@ ns.RegisterClass("MAGE", {
 	-- Fire or Arcane Mage see Mana Shield. Arcane Intellect and your armor
 	-- are learned buffs (Auras.lua), not this list: one of them up would
 	-- hide the icon for the other.
-	keepUp    = { "Ice Barrier", "Mana Shield" },
+	-- Its own list and row since TICK-0260 (DK's model): your combat buff
+	-- pick (keepUp, Arcane Intellect for DK) no longer takes the shield
+	-- away. No keepUp of its own: the combat buff starts as None until you
+	-- pick one on the Your class page.
+	shield    = { "Ice Barrier", "Mana Shield" },
 	-- Tracked from the start (TICK-0204, DK's ask), not only after HUDini
 	-- sees them on you: Arcane Intellect (1, 1 hour; Arcane Brilliance
 	-- counts too, Classes.lua) and your armor (Frost Armor 1, Ice Armor 30,
@@ -65,7 +69,7 @@ ns.RegisterClass("MAGE", {
 	readyAlertOn = { "Evocation" },
 	-- The buff sound starts on (TICK-0209: DK vetoed "no Mage buff
 	-- sound"). It plays when your shield, Arcane Intellect or armor icon
-	-- turns on.
+	-- turns on, or your combat buff's, once you pick one.
 	keepUpSoundOn = true,
 	-- No mana gem (TICK-0182): a gem is free mana in a fight, and conjured
 	-- items vanish after 15 minutes logged out. One row, not one per gem:

@@ -19,6 +19,9 @@
 			notInFight = { "Aspect of the Cheetah" },  -- in a fight, while one is on, the
 			--          icon of your last keep-up buff not in this list (TICK-0196).
 			--          Each name is also a keep-up name. Only with the keep-up alert on
+			shield    = { "Ice Barrier", "Mana Shield" }, -- an icon by your health when
+			--          none is up in a fight, its own row and watch apart from keepUp:
+			--          the first you know gives the icon (TICK-0260). Not a pick
 			resource  = { aura = "Name", max = 5 },    -- buff stacks, or
 			--          { power = "ComboPoints", onlyWith = "ENERGY" }, or
 			--          { { aura = "A", max = 5 }, { aura = "B", max = 3 } }:
@@ -39,6 +42,13 @@
 			--          the default sound, until you save a choice (D-047)
 			trackBuff = { "Arcane Intellect" },        -- tracked buffs from the start, as if
 			--          HUDini had seen each on you; each once, when you know it (TICK-0204)
+			debuffs   = { "Serpent Sting" },           -- your debuffs on the target: each gets a
+			--          missing glow, a timer bar and a sound, all off until you turn
+			--          them on (TICK-0218, DebuffWatch.lua)
+			execute   = { "Execute" },                 -- spells usable only on a low-health
+			--          target: a usable glow (on) and a sound (off) each (TICK-0280, Alerts.lua)
+			notPull   = { "Tame Beast" },              -- harmful spells with a reach that start no
+			--          fight: never offered as the pull spell (TICK-0282, Alerts.lua)
 			formQuiet = { "Travel Form" },             -- forms that cannot cast a buff: while
 			--          you are in one, no buff-missing icon, red edge or sound (TICK-0197).
 			--          Limit: in a fight started out of these forms, the game's own
@@ -483,6 +493,7 @@ local function ProfileSpells(p)
 	end
 	if type(p.purge) == "table" then Add(p.purge.spell) else Add(p.purge) end
 	AddAll(p.keepUp)
+	AddAll(p.shield) -- TICK-0260
 	if type(p.resource) == "table" then
 		if p.resource.aura or p.resource.power then
 			Add(p.resource.aura)
@@ -500,6 +511,8 @@ local function ProfileSpells(p)
 	end
 	AddAll(p.weaponBuff)
 	AddAll(p.readyAlert)
+	AddAll(p.execute) -- TICK-0280
+	AddAll(p.notPull) -- TICK-0282
 	AddAll(p.trackBuff) -- TICK-0204
 	AddAll(p.notInFight) -- TICK-0196
 	AddAll(p.formQuiet) -- TICK-0197
@@ -1356,6 +1369,314 @@ function ns.SetTimerBar(spell, on)
 	if ns.UpdateModules then ns.UpdateModules() end
 	if ns.RefreshTimerBars then ns.RefreshTimerBars() end
 	return true
+end
+
+--------------------------------------------------------------------------------
+-- Your debuffs on the target (TICK-0218, D-058)
+--
+-- A class file's debuffs list names the debuffs you put on an enemy that
+-- are worth watching (Serpent Sting, Corruption). Each has three parts,
+-- like a cooldown, set on the Your class page and saved per class, all off
+-- until you turn them on:
+--   debuffGlow[name]   = true   its HUD icon glows while your target can
+--                                be attacked, is alive and has none of it
+--   debuffBars[name]   = true   a timer bar of its time left on the target
+--   debuffSounds[name] = choice a sound when it ends on your target (a
+--                                choice: key and volume), false for off
+-- DebuffWatch.lua does the work.
+--------------------------------------------------------------------------------
+
+local DEBUFF_PARTS = { "debuffGlow", "debuffBars", "debuffSounds" }
+
+local function DebuffPart(key, spell)
+	if type(spell) ~= "string" or spell == "" or not HUDiniDB then return nil end
+	local saved = ns.ClassDB()[key]
+	if type(saved) == "table" then return saved[spell] end
+	return nil
+end
+
+-- Save one part (nil clears it). DebuffWatch.lua takes the change at once.
+local function SaveDebuffPart(key, spell, value)
+	local mine = ns.ClassDB()
+	mine[key] = type(mine[key]) == "table" and mine[key] or {}
+	mine[key][spell] = value
+	if next(mine[key]) == nil then mine[key] = nil end
+	if ns.UpdateModules then ns.UpdateModules() end
+	if ns.RefreshDebuffWatch then ns.RefreshDebuffWatch() end
+end
+
+-- The class file's debuffs in its order, then any other with a part saved
+-- on, A to Z. Each once.
+function ns.DebuffSpells()
+	local out, seen = {}, {}
+	local list = ns.ClassDefault("debuffs")
+	for _, name in ipairs(type(list) == "table" and list or {}) do
+		if type(name) == "string" and name ~= "" and not seen[name] then
+			seen[name] = true
+			out[#out + 1] = name
+		end
+	end
+	local mine = HUDiniDB and ns.ClassDB()
+	local extra = {}
+	for _, key in ipairs(DEBUFF_PARTS) do
+		local saved = mine and mine[key]
+		if type(saved) == "table" then
+			for name, on in pairs(saved) do
+				if on and type(name) == "string" and name ~= "" and not seen[name] then
+					seen[name] = true
+					extra[#extra + 1] = name
+				end
+			end
+		end
+	end
+	table.sort(extra)
+	for _, name in ipairs(extra) do out[#out + 1] = name end
+	return out
+end
+
+-- True when a part of this debuff is on: the page keeps its row, known or not.
+function ns.DebuffSaved(spell)
+	for _, key in ipairs(DEBUFF_PARTS) do
+		if DebuffPart(key, spell) then return true end
+	end
+	return false
+end
+
+-- True when any debuff of the class you play has a part on.
+function ns.AnyDebuffWatch()
+	if not HUDiniDB then return false end
+	local mine = ns.ClassDB()
+	for _, key in ipairs(DEBUFF_PARTS) do
+		if type(mine[key]) == "table" then
+			for _, on in pairs(mine[key]) do
+				if on then return true end
+			end
+		end
+	end
+	return false
+end
+
+function ns.GetDebuffGlow(spell) return DebuffPart("debuffGlow", spell) == true end
+
+-- Turn one debuff's missing glow on or off. True if it changed.
+function ns.SetDebuffGlow(spell, on)
+	if type(spell) ~= "string" or spell == "" or not HUDiniDB then return false end
+	on = on and true or false
+	if ns.GetDebuffGlow(spell) == on then return false end
+	SaveDebuffPart("debuffGlow", spell, on or nil)
+	return true
+end
+
+function ns.GetDebuffBar(spell) return DebuffPart("debuffBars", spell) == true end
+
+-- Turn one debuff's timer bar on or off. True if it changed.
+function ns.SetDebuffBar(spell, on)
+	if type(spell) ~= "string" or spell == "" or not HUDiniDB then return false end
+	on = on and true or false
+	if ns.GetDebuffBar(spell) == on then return false end
+	SaveDebuffPart("debuffBars", spell, on or nil)
+	return true
+end
+
+-- The debuffs with a timer bar on, in the page's order.
+function ns.DebuffBarSpells()
+	local out = {}
+	for _, name in ipairs(ns.DebuffSpells()) do
+		if ns.GetDebuffBar(name) then out[#out + 1] = name end
+	end
+	return out
+end
+
+-- The sound as a choice (key and volume), or false when off.
+function ns.GetDebuffSoundValue(spell)
+	local saved = DebuffPart("debuffSounds", spell)
+	if not saved then return false end
+	return ns.SoundChoice(saved, ns.MISSING_SOUND_DEFAULT) or false
+end
+
+-- The same as a key of ns.SoundKeys(), or "off".
+function ns.GetDebuffSound(spell)
+	local c = ns.GetDebuffSoundValue(spell)
+	return c and c.key or "off"
+end
+
+-- Pick one debuff's sound: "off" or false, a key (at the volume it has
+-- now, else full), or a choice. Any other key changes nothing. True if it
+-- changed.
+function ns.SetDebuffSound(spell, pick)
+	if type(spell) ~= "string" or spell == "" or not HUDiniDB then return false end
+	local now = ns.GetDebuffSoundValue(spell)
+	if pick == "off" or pick == false or pick == nil then
+		if not now then return false end
+		SaveDebuffPart("debuffSounds", spell, nil)
+		return true
+	end
+	local c = type(pick) == "table" and ns.NewSoundChoice(pick.key, pick.volume)
+		or ns.NewSoundChoice(pick, now and now.volume)
+	if not c or ns.SameSound(now, c) then return false end
+	SaveDebuffPart("debuffSounds", spell, c)
+	return true
+end
+
+--------------------------------------------------------------------------------
+-- Buff timers (TICK-0275)
+--
+-- A buff on you is not a cooldown either, but a timer bar of its time left
+-- helps the same way: a seal's 30 seconds, Righteous Fury, a blessing. The
+-- Buff timers group on the Your class page has one row per buff, with a
+-- Timer bar box and its texture button, all off until you turn them on.
+-- Rows: the class file's own buffs (keepUp, shield, tankBuff; a Paladin's
+-- seals and Righteous Fury), every tracked buff HUDini saw you cast
+-- (buffSpells), and any buff you added by name or spell ID. Saved per class:
+--   buffBars[name]   = true               its timer bar is on
+--   buffBarIDs[name] = { [spellID] = true } spell IDs to match: one you
+--                                          typed, or one read from the buff
+-- DebuffWatch.lua draws the bars, through the game's aura container, so
+-- they run in a fight too.
+--------------------------------------------------------------------------------
+
+local function BuffBarPart(key, spell)
+	if type(spell) ~= "string" or spell == "" or not HUDiniDB then return nil end
+	local saved = ns.ClassDB()[key]
+	if type(saved) == "table" then return saved[spell] end
+	return nil
+end
+
+-- The class file's buffs, in its order: keepUp, shield, trackBuff, then
+-- the tank buff.
+local function FileBuffs()
+	local out, seen = {}, {}
+	local function Add(name)
+		if type(name) == "string" and name ~= "" and not seen[name] then
+			seen[name] = true
+			out[#out + 1] = name
+		end
+	end
+	for _, key in ipairs({ "keepUp", "shield", "trackBuff" }) do
+		local list = ns.ClassDefault(key)
+		for _, name in ipairs(type(list) == "table" and list or {}) do Add(name) end
+	end
+	local tank = ns.ClassDefault("tankBuff")
+	if type(tank) == "table" then Add(tank.buff) end
+	return out
+end
+
+-- The rows to offer: the class file's buffs you know, in its order, then
+-- every tracked buff and every buff with its bar on, A to Z. Each once.
+-- A buff HUDini read with no end (buffSpells 0: an aura, an aspect) has
+-- no time to show, so it gets no row unless its bar is on. The second
+-- value is how many of the first are the class file's.
+function ns.BuffTimerSpells()
+	local out, seen = {}, {}
+	local learned = HUDiniDB and ns.ClassDB().buffSpells
+	learned = type(learned) == "table" and learned or {}
+	local function NoEnd(name) return learned[name] == 0 and not ns.GetBuffBar(name) end
+	for _, name in ipairs(FileBuffs()) do
+		if (not ns.KnownSpell or ns.KnownSpell(name)) and not NoEnd(name) then
+			seen[name] = true
+			out[#out + 1] = name
+		end
+	end
+	local fileCount = #out
+	local extra = {}
+	local mine = HUDiniDB and ns.ClassDB()
+	for _, key in ipairs({ "buffSpells", "buffBars" }) do
+		local saved = mine and mine[key]
+		if type(saved) == "table" then
+			for name, on in pairs(saved) do
+				if on and type(name) == "string" and name ~= "" and not seen[name]
+					and not (key == "buffSpells" and NoEnd(name)) then
+					seen[name] = true
+					extra[#extra + 1] = name
+				end
+			end
+		end
+	end
+	table.sort(extra)
+	for _, name in ipairs(extra) do out[#out + 1] = name end
+	return out, fileCount
+end
+
+function ns.GetBuffBar(spell) return BuffBarPart("buffBars", spell) == true end
+
+-- Turn one buff's timer bar on or off. True if it changed. DebuffWatch.lua
+-- and TimerBars.lua take the change at once.
+function ns.SetBuffBar(spell, on)
+	if type(spell) ~= "string" or spell == "" or not HUDiniDB then return false end
+	on = on and true or false
+	if ns.GetBuffBar(spell) == on then return false end
+	local mine = ns.ClassDB()
+	mine.buffBars = type(mine.buffBars) == "table" and mine.buffBars or {}
+	mine.buffBars[spell] = on or nil
+	if next(mine.buffBars) == nil then mine.buffBars = nil end
+	if ns.UpdateModules then ns.UpdateModules() end
+	if ns.RefreshDebuffWatch then ns.RefreshDebuffWatch() end
+	if ns.RefreshTimerBars then ns.RefreshTimerBars() end
+	return true
+end
+
+-- The buffs with a timer bar on, in the page's order.
+function ns.BuffBarSpells()
+	local out = {}
+	if not HUDiniDB then return out end
+	for _, name in ipairs(ns.BuffTimerSpells()) do
+		if ns.GetBuffBar(name) then out[#out + 1] = name end
+	end
+	return out
+end
+
+-- The spell IDs kept for a buff's bar (a table of id = true, maybe empty).
+function ns.BuffBarIDs(spell)
+	local saved = BuffBarPart("buffBarIDs", spell)
+	return type(saved) == "table" and saved or {}
+end
+
+-- Keep a spell ID for a buff's bar. True if it was new.
+function ns.LearnBuffBarID(spell, id)
+	if type(spell) ~= "string" or spell == "" or not HUDiniDB then return false end
+	if type(id) ~= "number" or id <= 0 or id ~= math.floor(id) then return false end
+	local mine = ns.ClassDB()
+	mine.buffBarIDs = type(mine.buffBarIDs) == "table" and mine.buffBarIDs or {}
+	local ids = mine.buffBarIDs[spell]
+	if type(ids) ~= "table" then ids = {} mine.buffBarIDs[spell] = ids end
+	if ids[id] then return false end
+	ids[id] = true
+	return true
+end
+
+-- Add a buff timer from what you typed: a spell ID (digits) or a name.
+-- An ID gives the game's name for it, and is kept to match. A name the
+-- game knows as a spell of yours gives its own spelling and ID; any other
+-- name is kept as you typed it, and its ID is read from the buff the next
+-- time it is on you out of a fight. Its timer bar goes on. Returns the
+-- name, or nil and "empty" or "unknown" (an ID the game has no name for).
+function ns.AddBuffTimer(text)
+	if type(text) ~= "string" or not HUDiniDB then return nil, "empty" end
+	text = text:gsub("^%s+", ""):gsub("%s+$", "")
+	if text == "" then return nil, "empty" end
+	local name, id
+	if text:match("^%d+$") then
+		id = tonumber(text)
+		local ok, got = pcall(C_Spell.GetSpellName, id)
+		got = ok and ns.Plain(got) or nil
+		if type(got) ~= "string" or got == "" then return nil, "unknown" end
+		name = got
+	else
+		name = text
+		local get = C_Spell and C_Spell.GetSpellInfo
+		if type(get) == "function" then
+			local ok, info = pcall(get, text)
+			if ok and type(info) == "table" then
+				local own = ns.Plain(info.name)
+				if type(own) == "string" and own ~= "" then name = own end
+				id = ns.Plain(info.spellID)
+			end
+		end
+	end
+	if id then ns.LearnBuffBarID(name, id) end
+	-- A bar already on still takes a new ID now.
+	if not ns.SetBuffBar(name, true) and ns.RefreshDebuffWatch then ns.RefreshDebuffWatch() end
+	return name
 end
 
 -- Stacks to fill: the number for a resource spell you picked, else nil (the

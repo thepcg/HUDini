@@ -83,8 +83,10 @@ H.test("a duel on the target and an equipment change re-run the alerts", functio
 	for _, event in ipairs({ "UNIT_FACTION", "DUEL_FINISHED", "PLAYER_EQUIPMENT_CHANGED" }) do
 		-- UNIT_FACTION: the alerts, and Bars.lua for the PvP marks (TICK-0097).
 		-- PLAYER_EQUIPMENT_CHANGED: the alerts, and Auras.lua for the weapon
-		-- buff icon (TICK-0198).
-		H.eq(Listeners(w, event), event == "DUEL_FINISHED" and 1 or 2, event .. " listened to")
+		-- buff icon (TICK-0198), and Bags.lua for the bag marks, whose sell
+		-- marks are on by default.
+		local want = ({ UNIT_FACTION = 2, DUEL_FINISHED = 1, PLAYER_EQUIPMENT_CHANGED = 3 })[event]
+		H.eq(Listeners(w, event), want, event .. " listened to")
 		local alerts = Count(ns, "UpdateAlerts")
 		w:fire(event, event == "UNIT_FACTION" and "target" or 16)
 		H.eq(alerts.n, 1, event .. " re-runs the alerts")

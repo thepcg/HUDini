@@ -79,6 +79,15 @@ ns.RegisterClass("HUNTER", {
 	-- Marksmanship talent, level 25, 30 min, gone when you die. At 30 min it
 	-- counts as missing in and out of a fight (D-033).
 	trackBuff = { "Trueshot Aura" },
+	-- Your debuffs on the target (TICK-0218, D-058): each can glow its icon
+	-- while your enemy target has none of it, draw a timer bar of its time
+	-- left, and sound when it ends. All start off. Concussive Shot is left
+	-- out: its slow is short and it has a cooldown row already.
+	debuffs = { "Serpent Sting", "Hunter's Mark", "Scorpid Sting", "Viper Sting", "Wing Clip" },
+	-- Never offered as the pull spell (TICK-0282): Tame Beast is harmful
+	-- with a 30 yd reach, so the list's rules would let it in, but it
+	-- starts no fight.
+	notPull = { "Tame Beast" },
 	-- Forever client IDs, rank 1 (ForeverAuras' scan of the client's spell
 	-- data, and Wowhead Forever).
 	ids = {
@@ -98,5 +107,13 @@ ns.RegisterClass("HUNTER", {
 		["Call Pet"]              = 883,
 		["Revive Pet"]            = 982,
 		["Feed Pet"]              = 6991,
+		["Serpent Sting"] = 1978,
+		["Hunter's Mark"] = 1130,
+		["Scorpid Sting"] = 3043,
+		["Viper Sting"] = 3034,
+		["Wing Clip"] = 2974,
+		-- The Classic Era ID (TICK-0282), not from that scan: /hud debug ids
+		-- checks it on DK's client.
+		["Tame Beast"] = 1515,
 	},
 })

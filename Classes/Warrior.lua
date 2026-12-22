@@ -35,6 +35,12 @@ ns.RegisterClass("WARRIOR", {
 	-- shout ends mid-fight in a long pull, and the party loses its attack
 	-- power with it.
 	keepUpSoundOn = true,
+	-- Your debuffs on the target (TICK-0218, D-058). All start off.
+	debuffs = { "Rend", "Sunder Armor", "Hamstring", "Demoralizing Shout", "Thunder Clap" },
+	-- Execute spells (TICK-0280, D-062): Execute, level 24, "Only usable
+	-- on enemies that have 20% or less health" (talentsforever.com data,
+	-- beta client 1.60.1.70755). Its usable glow starts on.
+	execute = { "Execute" },
 	ids = {
 		["Pummel"]          = 6552,
 		["Shield Bash"]     = 72,
@@ -43,5 +49,11 @@ ns.RegisterClass("WARRIOR", {
 		["Recklessness"]    = 1719,
 		["Shield Wall"]     = 871,
 		["Retaliation"]     = 20230,
+		["Rend"] = 772,
+		["Sunder Armor"] = 7386,
+		["Hamstring"] = 1715,
+		["Demoralizing Shout"] = 1160,
+		["Thunder Clap"] = 6343,
+		["Execute"] = 5308,
 	},
 })

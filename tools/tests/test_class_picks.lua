@@ -129,16 +129,21 @@ H.test("one Apply after a pick refreshes the dispel tint", function()
 end)
 
 -- "Magic", the type a Paladin's Cleanse removes, is the value that would
--- tint. Secret, it gives no tint: only Plain keeps it off.
-H.test("a secret debuff type that you can dispel gives no tint", function()
-	local hide = false
+-- tint. Secret at the first look, it gives the unknown colour, never
+-- Magic's: only the secret check keeps Magic's off. (After a plain look the
+-- tint keeps its type: TICK-0269, test_dispel_tint.lua.)
+H.test("a secret debuff type that you can dispel gives the unknown colour", function()
+	local hide = true
 	local o = { debuff = { "Magic" }, secret = function(v) return hide and v == "Magic" end }
 	local ns = Paladin(o)
-	ns.HUDini:Apply()
-	H.ok(ns.powerTint ~= nil, "plain Magic: the tint shows")
-	hide = true
-	ns.HUDini:Apply()
-	H.eq(ns.powerTint, nil, "secret Magic: no tint")
+	local function Tint()
+		ns.HUDini:Apply()
+		local t = ns.powerTint
+		return t and ("%g,%g,%g"):format(t[1], t[2], t[3])
+	end
+	H.eq(Tint(), "0.85,0.35,0.85", "secret Magic: the unknown colour")
+	hide = false
+	H.eq(Tint(), "1,0,1", "plain Magic: the harness's Magic colour")
 end)
 
 -- /hud dispel is gone (TICK-0019); what it saved still works.

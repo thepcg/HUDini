@@ -132,3 +132,22 @@ H.test("a step sees only the saved table, not the defaults", function()
 	local _, db = LoginWith({}, { function(t) t.sawBarHeight = t.barHeight or "none" end })
 	H.eq(db.sawBarHeight, "none", "barHeight not filled in yet")
 end)
+
+-- Step 2, schema 4 to 5 (TICK-0260): the combat buff reminder turned off
+-- turned the Mage's shield icon off with it. The new shield row starts off
+-- for that player, and on for everyone else.
+H.test("step 2: the combat buff reminder off starts the shield row off", function()
+	local _, db = Login({ schema = 4, warnKeepUp = false })
+	H.eq(db.warnShield, false, "off, as the shield icon was")
+	H.eq(db.schema, 5, "schema number")
+	local _, on = Login({ schema = 4, warnKeepUp = true })
+	H.eq(on.warnShield, true, "the combat buff reminder on (DK's): the default, on")
+	local _, unsaved = Login({ schema = 4 })
+	H.eq(unsaved.warnShield, true, "never saved: the default, on")
+	local _, kept = Login({ schema = 4, warnKeepUp = false, warnShield = true })
+	H.eq(kept.warnShield, true, "a saved shield row stays")
+	local _, done = Login({ schema = 5, warnKeepUp = false })
+	H.eq(done.warnShield, true, "past step 2: not run again")
+	local _, new = Login(nil)
+	H.eq(new.warnShield, true, "a new install: on")
+end)

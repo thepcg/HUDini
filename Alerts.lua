@@ -23,8 +23,10 @@
 	3. Dispel. While a debuff you can dispel is on you, the power bar takes the
 	   debuff type's colour. The "HARMFUL|RAID" filter is the game's own "you
 	   can dispel this", and whether a slot holds an aura at all stays plain in
-	   combat. The type is only read when the aura is readable; when it is not,
-	   a class that dispels one type still gets that type's colour.
+	   combat. The type is only read when the aura and its type are readable;
+	   when they are not, a class that dispels one type still gets that type's
+	   colour. A look that cannot see the debuff (its type hidden, or the read
+	   refused) keeps the type the tint showed before (TICK-0269).
 
 	4. Purgeable buffs. Your target's buffs you could take off, drawn at the end
 	   of its health bar. Deciding "purgeable" needs the aura's fields, so this
@@ -67,6 +69,13 @@
 	   on cooldown, a 0.5 s ticker looks only for isActive false (ready),
 	   which is safe at any time. No alert at login: a spell counts only
 	   after the game was seen to start its cooldown.
+
+	10. An execute spell is usable (TICK-0280, D-062). A spell you can use
+	   only while your target's health is low (Execute, Hammer of Wrath:
+	   the class file's execute list) glows on the HUD while the game says
+	   you can use it on your target, and can play a sound once when it
+	   becomes usable. HUDini never reads the target's health: it asks the
+	   game (C_Spell.IsSpellUsable). Section 10 says how.
 ----------------------------------------------------------------------------]]
 
 local ADDON, ns = ...
@@ -344,6 +353,17 @@ for _, a in ipairs(ns.CLASS_ALERT_SOUNDS) do
 end
 alertSound[ns.WEAPON_BUFF_SOUND.setting] = ns.WEAPON_BUFF_SOUND
 
+-- The pull spell's two sounds (TICK-0264, D-055), beside the list as the
+-- weapon buff sound: their rows sit under Pull spell on the Your class
+-- page. Off at the start, as every class alert sound; two sounds told
+-- apart when turned on: good news as the target comes in range, a
+-- warning as it goes out (Sounds.lua's two defaults).
+ns.PULL_SOUNDS = {
+	{ setting = "soundPullIn",  sound = "voiceInRange",    alert = "pullIn" },
+	{ setting = "soundPullOut", sound = "voiceOutOfRange", alert = "pullOut" },
+}
+for _, a in ipairs(ns.PULL_SOUNDS) do alertSound[a.setting] = a end
+
 -- The entries of ns.CLASS_ALERT_SOUNDS your class file has an alert for
 -- (its interrupt, each dispel type, its purge), in list order.
 function ns.ClassAlertSounds()
@@ -520,7 +540,7 @@ local function FirstKnown(names)
 	return nil
 end
 
-local keepUpIcon, tankBuffIcon
+local keepUpIcon, shieldIcon, tankBuffIcon
 local ownBuffIcons = {} -- one for each buff off (TICK-0252), made as needed
 
 -- Left of your health bar, what is missing (D-027),
@@ -536,7 +556,7 @@ local ownBuffIcons = {} -- one for each buff off (TICK-0252), made as needed
 local OWN_KEYS = { "ownBuff", "ownBuff2", "ownBuff3", "ownBuff4",
 	"ownBuff5", "ownBuff6", "ownBuff7", "ownBuff8" }
 local OWN_MAX = #OWN_KEYS
-local LEFT_ORDER = { "keepUp", "tankBuff" }
+local LEFT_ORDER = { "keepUp", "shield", "tankBuff" }
 for _, key in ipairs(OWN_KEYS) do LEFT_ORDER[#LEFT_ORDER + 1] = key end
 for _, key in ipairs({ "pet", "item", "ammo", "bait" }) do LEFT_ORDER[#LEFT_ORDER + 1] = key end
 local leftIcons = {}
@@ -600,8 +620,13 @@ end
 -- A buff that leaves you in a fight while the game plays its own sound for
 -- it (ns.GameSounds, Auras.lua, TICK-0168) gets none from HUDini: one
 -- sound, not two.
-local missingOn = { keepUp = false, ownBuff = false, tankBuff = false }
+local missingOn = { keepUp = false, shield = false, ownBuff = false, tankBuff = false }
 local missingSounded = false
+-- The shield (TICK-0260) sounds on its own: a shield you never cast stays
+-- off all fight, and must not mute a buff that ends later. The two never
+-- sound in the same moment (GetTime() is one value for a whole frame).
+local shieldSounded = false
+local lastPlay = { buffs = nil, shield = nil }
 
 -- Saved per class as keepUpSound: false off, true on with the default at
 -- full volume (TICK-0163 saves), a sound choice (Sounds.lua) on with that
@@ -714,7 +739,7 @@ function ns.GetKeepUpRepeat()
 end
 
 local function RepeatWanted()
-	return missingSounded and not samples and ns.GetKeepUpSound() and ns.GetKeepUpRepeat()
+	return (missingSounded or shieldSounded) and not samples and ns.GetKeepUpSound() and ns.GetKeepUpRepeat()
 end
 
 -- A ticker's pace is fixed: a new sound with another length gets a new one.
@@ -765,15 +790,31 @@ local function ByGame(buff)
 	return true
 end
 
+-- One play for group ("buffs" or "shield"), unless the other group played
+-- in this same moment.
+local function PlayMissing(group, other)
+	local now = GetTime()
+	lastPlay[group] = now
+	if lastPlay[other] == now then return end
+	ns.PlaySoundChoice(ns.GetKeepUpSoundValue(), ns.MISSING_SOUND_DEFAULT)
+end
+
 local function MissingSound(key, on, buff)
 	if on and ns.FormSoundQuiet and ns.FormSoundQuiet() then on = false end
 	missingOn[key] = on and true or false
-	local any = missingOn.keepUp or missingOn.ownBuff or missingOn.tankBuff
 	local byGame = on and ByGame(buff)
-	if any and not missingSounded and ns.GetKeepUpSound() and not byGame then
-		ns.PlaySoundChoice(ns.GetKeepUpSoundValue(), ns.MISSING_SOUND_DEFAULT)
+	if key == "shield" then
+		if missingOn.shield and not shieldSounded and ns.GetKeepUpSound() and not byGame then
+			PlayMissing("shield", "buffs")
+		end
+		shieldSounded = missingOn.shield
+	else
+		local any = missingOn.keepUp or missingOn.ownBuff or missingOn.tankBuff
+		if any and not missingSounded and ns.GetKeepUpSound() and not byGame then
+			PlayMissing("buffs", "shield")
+		end
+		missingSounded = any
 	end
-	missingSounded = any
 	SyncRepeat()
 end
 
@@ -859,6 +900,64 @@ local function UpdateKeepUpIcon()
 	keepUpIcon:SetShown((want and bar:IsShown() and not Watched(ns.KEEP_UP_KEY)) and true or false)
 	SlotLeft(bar)
 	MissingSound("keepUp", want, ns.KEEP_UP_KEY)
+end
+
+--------------------------------------------------------------------------------
+-- 2b2. The shield (TICK-0260): a Mage's Ice Barrier or Mana Shield off in a
+-- fight
+--
+-- The class file's shield list, the keep-up icon's twin: its own row
+-- (warnShield, on at the start), its own icon right after the keep-up icon,
+-- and the same buff sound. The first spell you know gives the icon; any one
+-- on counts. In a fight only. It steps aside when the keep-up icon shows a
+-- spell of its list (a combat buff pick of Mana Shield), or an own-buff icon
+-- does: one icon for one buff.
+--------------------------------------------------------------------------------
+
+ns.defaults.warnShield = true
+
+local function ShieldIcon(bar)
+	if not shieldIcon then
+		shieldIcon = CreateAlertIcon(bar, MISSING_COLOR)
+		shieldIcon.tex:SetVertexColor(0.65, 0.65, 0.65)
+		leftIcons.shield = shieldIcon
+	end
+	return shieldIcon
+end
+
+-- True when the combat buff list names a spell of the shield list: the
+-- keep-up icon warns for it (Auras.lua ns.KeepUpHasShield, the same rule
+-- as the watch).
+local function KeepUpCovers()
+	return ns.KeepUpHasShield ~= nil and ns.KeepUpHasShield()
+end
+
+local function UpdateShieldIcon()
+	local db  = HUDiniDB
+	local bar = ns.GetBar("health")
+	ShieldIcon(bar)
+
+	local shield  = ns.ClassValue("shield") or {}
+	local spellID = FirstKnown(shield)
+	-- As the keep-up icon: asked out of a fight too, and only "surely off"
+	-- shows it, so an unreadable (secret) aura never raises a false alarm.
+	local off = spellID ~= nil and ns.ShieldState and ns.ShieldState(shield) == false
+	local want = db.warnShield
+		and db.showHealth
+		and off
+		and InCombat()
+		and not OwnBuffCovers(shield)
+		and not KeepUpCovers()
+		and not (ns.FormQuiet and ns.FormQuiet())
+
+	if want then
+		local h = bar:GetHeight()
+		shieldIcon:SetSize(h, h)
+		shieldIcon.tex:SetTexture(C_Spell.GetSpellTexture(spellID) or 134400)
+	end
+	shieldIcon:SetShown((want and bar:IsShown() and not Watched(ns.SHIELD_KEY)) and true or false)
+	SlotLeft(bar)
+	MissingSound("shield", want, ns.SHIELD_KEY)
 end
 
 --------------------------------------------------------------------------------
@@ -979,6 +1078,7 @@ ns.UpdateOwnBuffIcon = function()
 	UpdateOwnBuffIcon()
 	if HUDiniDB and not samples then
 		UpdateKeepUpIcon()
+		UpdateShieldIcon()
 		UpdateTankBuffIcon()
 		-- A sacrifice buff can land after UNIT_PET (TICK-0192).
 		if ns.UpdatePetAlert then ns.UpdatePetAlert() end
@@ -1645,76 +1745,112 @@ local function KnownDispels()
 	return known, count, one
 end
 
--- The type of a dispellable debuff the game will not name, on a class that
--- removes more than one type.
-local UNKNOWN_TYPE = "?" -- locale: skip a key, never shown
--- The order an unknown type picks its sound in.
-local DISPEL_ORDER = { "Magic", "Curse", "Poison", "Disease" } -- locale: skip the game's type names
+-- Sets ns.powerTint (UpdateDispelTint), and says what the tint shows for
+-- /hud debug aura (DispelTintNow). The rest stays in this block: Alerts.lua
+-- is near Lua's limit of 200 local names in one chunk.
+local UpdateDispelTint, DispelTintNow
+do
+	-- The type of a dispellable debuff the game will not name, on a class
+	-- that removes more than one type.
+	local UNKNOWN_TYPE = "?" -- locale: skip a key, never shown
+	-- The order an unknown type picks its sound in.
+	local DISPEL_ORDER = { "Magic", "Curse", "Poison", "Disease" } -- locale: skip the game's type names
 
--- The tint, the type it shows (UNKNOWN_TYPE when hidden), and the types you
--- can remove; nil when none shows.
-local function DispelTint()
-	local db = HUDiniDB
-	if not (db.warnDispel and db.showPower) then return nil end
+	-- The type the tint showed at the last look, or nil. dispelHeld: that
+	-- look could not see the debuff and kept the type before it.
+	local dispelShown, dispelHeld
 
-	local known, count, one = KnownDispels()
-	if count == 0 then return nil end
+	-- The tint, the type it shows (UNKNOWN_TYPE when hidden), the types you
+	-- can remove, and true when the type is held; nil when none shows.
+	--
+	-- TICK-0269 (DK's play, 2026-12-06): the poison voice played, then the
+	-- bar went blue with the poison still on. Each UNIT_AURA looks again,
+	-- and in a fight a look can see the aura but not its type, or the game
+	-- refuses the read. Such a look cannot say the debuff is gone, so it
+	-- keeps the type the tint showed. Only a look that reads the list to its
+	-- end with nothing you can remove clears the tint.
+	local function DispelTint()
+		local db = HUDiniDB
+		if not (db.warnDispel and db.showPower) then return nil end
 
-	local hidden = false
-	for i = 1, 40 do
-		local ok, aura = AuraAt("player", i, "HARMFUL|RAID")
-		if not ok or aura == nil then break end
+		local known, count, one = KnownDispels()
+		if count == 0 then return nil end
 
-		if Readable(aura) then
-			local dispelType = Plain(aura.dispelName)
-			if dispelType and known[dispelType] then
-				return TypeColor(dispelType), dispelType, known
+		local hidden, refused = false, false
+		for i = 1, 40 do
+			local ok, aura = AuraAt("player", i, "HARMFUL|RAID")
+			if not ok then
+				refused = true
+				break
 			end
-		else
-			-- There is one, but the game will not say what type.
-			hidden = true
+			if aura == nil then break end
+
+			if Readable(aura) and not IsSecret(aura.dispelName) then
+				local dispelType = Plain(aura.dispelName)
+				if dispelType and known[dispelType] then
+					return TypeColor(dispelType), dispelType, known
+				end
+			else
+				-- There is one, but the game will not say what type.
+				hidden = true
+			end
 		end
+
+		-- A named type at the last look that you can still remove: kept.
+		local held = known[dispelShown] and dispelShown or nil
+		if hidden then
+			if held then return TypeColor(held), held, known, true end
+			if count == 1 then return TypeColor(one), one, known end
+			return DISPEL_UNKNOWN, UNKNOWN_TYPE, known
+		end
+		-- A refused look keeps only a type you can still remove, or the
+		-- unknown one (the RAID filter listed it as one you can remove).
+		if refused then
+			if held then return TypeColor(held), held, known, true end
+			if dispelShown == UNKNOWN_TYPE then return DISPEL_UNKNOWN, UNKNOWN_TYPE, known, true end
+		end
+		return nil
 	end
 
-	if hidden then
-		if count == 1 then return TypeColor(one), one, known end
-		return DISPEL_UNKNOWN, UNKNOWN_TYPE, known
-	end
-	return nil
-end
-
--- The type the tint showed at the last look, or nil.
-local dispelShown
-
--- The sound (TICK-0234): once as the tint comes up, and again when it
--- changes to another named type. A change between a named type and the
--- unknown one is the same debuff read another way (a fight hides its type,
--- or shows it again): no sound. An unknown type plays the first type's
--- sound that is on, in DISPEL_ORDER, of the types you can remove (the
--- RAID filter lists only those).
-local function DispelSound(shown, known)
-	local was = dispelShown
-	dispelShown = shown
-	if not shown or was == shown then return end
-	if was and (was == UNKNOWN_TYPE or shown == UNKNOWN_TYPE) then return end
-	if shown ~= UNKNOWN_TYPE then
-		PlayAlertSound(dispelSetting[shown])
-		return
-	end
-	for _, dispelType in ipairs(DISPEL_ORDER) do
-		local setting = dispelSetting[dispelType]
-		if known[dispelType] and AlertSoundOn(setting) then
-			PlayAlertSound(setting)
+	-- The sound (TICK-0234): once as the tint comes up, and again when it
+	-- changes to another named type. A change between a named type and the
+	-- unknown one is the same debuff read another way (a fight hides its
+	-- type, or shows it again): no sound. An unknown type plays the first
+	-- type's sound that is on, in DISPEL_ORDER, of the types you can remove
+	-- (the RAID filter lists only those).
+	local function DispelSound(shown, known)
+		local was = dispelShown
+		dispelShown = shown
+		if not shown or was == shown then return end
+		if was and (was == UNKNOWN_TYPE or shown == UNKNOWN_TYPE) then return end
+		if shown ~= UNKNOWN_TYPE then
+			PlayAlertSound(dispelSetting[shown])
 			return
 		end
+		for _, dispelType in ipairs(DISPEL_ORDER) do
+			local setting = dispelSetting[dispelType]
+			if known[dispelType] and AlertSoundOn(setting) then
+				PlayAlertSound(setting)
+				return
+			end
+		end
 	end
-end
 
--- Sets ns.powerTint. Bars.lua lays it over the power colour.
-local function UpdateDispelTint()
-	local tint, shown, known = DispelTint()
-	ns.powerTint = tint
-	DispelSound(shown, known)
+	-- Sets ns.powerTint. Bars.lua lays it over the power colour.
+	function UpdateDispelTint()
+		local tint, shown, known, held = DispelTint()
+		ns.powerTint = tint
+		dispelHeld = held == true
+		DispelSound(shown, known)
+	end
+
+	-- What the tint shows now, for /hud debug aura.
+	function DispelTintNow()
+		if not dispelShown then return "none" end -- locale: skip debug report
+		local name = dispelShown == UNKNOWN_TYPE and "type hidden" or dispelShown -- locale: skip debug report
+		if dispelHeld then return name .. ", kept from the look before" end -- locale: skip debug report
+		return name
+	end
 end
 
 --------------------------------------------------------------------------------
@@ -2102,6 +2238,254 @@ targetTicker = ns.Ticker(0.5, function()
 end)
 
 --------------------------------------------------------------------------------
+-- The pull spell's range sounds (TICK-0264, D-055)
+--
+-- You pick one pull spell for your class on the Your class page: a spell
+-- you know that you cast on an enemy from range (ns.PullSpellChoices).
+-- Out of a fight, alive and off a taxi, with a living attackable target,
+-- one sound plays as the target comes into that spell's range, and another
+-- as it goes out. Walking into range fires no event, so a slow ticker asks
+-- the game while it can matter, and stops itself. The first answer after a
+-- new target, a fight's start or end, a new pick, or a stop only sets where
+-- the target is: no sound. A new answer counts only when two ticks in a row
+-- give it, so a target at the edge of the range plays nothing. An answer
+-- the game does not give (nil, or a secret) changes nothing.
+-- A spell with a dead zone close in (a minimum range: a Hunter's shots, a
+-- Warrior's Charge) is in the list (TICK-0282). Inside that dead zone the
+-- game answers "not in range", as its own action button shows it red, so
+-- walking too close plays the out of range sound, after the same two-tick
+-- hold: the shot cannot be cast there.
+-- Saved per class by name (ns.ClassDB().pullSpell), as the rest of HUDini
+-- keeps spells: one name covers every rank. A spell you no longer know
+-- counts as None.
+--------------------------------------------------------------------------------
+
+-- The main chunk is at Lua 5.1's 200 locals: the block keeps its own
+-- in a do ... end, and gives ns.UpdatePullTicker to ns.UpdateAlerts.
+do
+
+-- Within this many yards a spell is a melee strike, not a pull. (Not the
+-- game's MELEE_RANGE, which is the tooltip text "Melee Range".)
+local MELEE_YARDS = 5
+
+-- true or false, or nil when the game does not say. An old API gives 1 or
+-- nil, 0 for false.
+local function RangeAnswer(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, v = pcall(fn, ...)
+	if not ok then return nil end
+	v = Plain(v)
+	if v == true or v == 1 then return true end
+	if v == false or v == 0 then return false end
+	return nil
+end
+
+-- What the spell's tooltip says of its reach (TICK-0282). true: a line
+-- reads the game's own "Melee Range" (_G.MELEE_RANGE, in the client's
+-- language), on its left or its right side. false: every line reads, and
+-- none says so. nil when the game will not say: no tooltip API or no
+-- MELEE_RANGE text, no lines, or a line it hides (a secret, never a match).
+local function MeleeTooltip(id)
+	local melee = _G.MELEE_RANGE -- the game's own text, never a secret
+	local tip = _G.C_TooltipInfo
+	if type(melee) ~= "string" or melee == "" or not (tip and tip.GetSpellByID) then return nil end
+	local ok, data = pcall(tip.GetSpellByID, id)
+	if not (ok and type(data) == "table") then return nil end
+	local okLines, rows = pcall(function() return data.lines end)
+	if not (okLines and type(rows) == "table") or #rows == 0 then return nil end
+	local hidden = false
+	for _, row in ipairs(rows) do
+		local okRow, left, right = pcall(function() return row.leftText, row.rightText end)
+		if not okRow or ns.IsSecret(left) or ns.IsSecret(right) then
+			hidden = true
+		elseif left == melee or right == melee then
+			return true
+		end
+	end
+	if hidden then return nil end
+	return false
+end
+
+-- A spell you cast on an enemy from range: harmful, no melee strike, and
+-- its reach past a melee strike's. A dead zone close in (a minimum range)
+-- is fine: see the block comment. A melee strike: its tooltip says Melee
+-- Range, or its reach is 1 to 5 yards, or its reach is 0 and the game
+-- shows no tooltip to say otherwise. A reach of 0 with a tooltip that is
+-- not melee (a Fire Blast), or a reach the game hides, falls back to "has
+-- a range".
+local function PullSpell(id)
+	if RangeAnswer(C_Spell.IsSpellHarmful or _G.IsHarmfulSpell, id) ~= true then return false end
+	local okTip, melee = pcall(MeleeTooltip, id)
+	if not okTip then melee = nil end
+	if melee then return false end
+	local ok, info = pcall(C_Spell.GetSpellInfo, id)
+	info = ok and type(info) == "table" and info or nil
+	local reach = info and Plain(info.maxRange) or nil
+	if type(reach) == "number" and reach ~= 0 then return reach > MELEE_YARDS end
+	if reach == 0 and melee == nil then return false end
+	return RangeAnswer(C_Spell.SpellHasRange or _G.SpellHasRange, id) == true
+end
+
+-- The class file's names never offered as a pull spell (notPull): a
+-- harmful spell with a reach that starts no fight, such as Tame Beast.
+local function NotPull()
+	local set = {}
+	local list = ns.ClassDefault and ns.ClassDefault("notPull")
+	for _, name in ipairs(type(list) == "table" and list or {}) do
+		if type(name) == "string" and name ~= "" then set[name] = true end
+	end
+	return set
+end
+
+-- A book flag: a secret one counts as set, so the entry is left out.
+local function BookFlag(v)
+	if ns.IsSecret(v) then return true end
+	return v == true
+end
+
+-- One book entry: its ID and name when it is a pull spell, else nil.
+local function BookPull(info, spellType)
+	if Plain(info.itemType) ~= spellType then return nil end
+	if BookFlag(info.isPassive) or BookFlag(info.isOffSpec) then return nil end
+	local id, name = Plain(info.spellID), Plain(info.name)
+	if type(id) ~= "number" or id <= 0 or type(name) ~= "string" or name == "" then return nil end
+	if not PullSpell(id) then return nil end
+	return id, name
+end
+
+-- The spells for the Pull spell drop-down: { id = , name = } for each
+-- spell in your book that you cast on an enemy from range, A to Z, each
+-- name once, none of the class file's notPull. Read at each call; an entry
+-- the game hides is left out.
+function ns.PullSpellChoices()
+	local out, seen, notPull = {}, {}, NotPull()
+	local book = _G.C_SpellBook
+	if not (book and book.GetNumSpellBookSkillLines and book.GetSpellBookSkillLineInfo
+		and book.GetSpellBookItemInfo) then
+		return out
+	end
+	local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+	local spellType = ItemType("Spell", 1) -- locale: skip an enum key
+	local ok, lines = pcall(book.GetNumSpellBookSkillLines)
+	lines = ok and Plain(lines) or nil
+	if type(lines) ~= "number" then return out end
+	for l = 1, lines do
+		local okLine, line = pcall(book.GetSpellBookSkillLineInfo, l)
+		local offset = okLine and type(line) == "table" and Plain(line.itemIndexOffset) or nil
+		local count = okLine and type(line) == "table" and Plain(line.numSpellBookItems) or nil
+		if type(offset) == "number" and type(count) == "number"
+			and not (BookFlag(line.isGuild) or BookFlag(line.shouldHide)) then
+			for i = offset + 1, offset + count do
+				local okItem, info = pcall(book.GetSpellBookItemInfo, i, bank)
+				if okItem and type(info) == "table" then
+					local okRead, id, name = pcall(BookPull, info, spellType)
+					if okRead and id and not seen[name] and not notPull[name] then
+						seen[name] = true
+						out[#out + 1] = { id = id, name = name }
+					end
+				end
+			end
+		end
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return out
+end
+
+-- The saved name, or nil for None. The first build of this saved a spell
+-- ID: it reads as that spell's name.
+local function SavedPull()
+	local v = ns.ClassDB().pullSpell
+	if type(v) == "number" then
+		local ok, name = pcall(C_Spell.GetSpellName, v)
+		v = ok and Plain(name) or nil
+	end
+	if type(v) ~= "string" or v == "" then return nil end
+	return v
+end
+
+-- The pull spell's ID (the rank you know) and name, or nil for None and
+-- for a spell you do not know.
+function ns.GetPullSpell()
+	if not HUDiniDB then return nil end
+	local name = SavedPull()
+	local id = name and Known(name)
+	if not id then return nil end
+	return id, name
+end
+
+local pullState   -- true in range, false out of range, nil: not asked yet
+local pullPending -- a new answer seen on one tick, waiting for a second
+
+local function PullWanted()
+	return (not samples and ns.GetPullSpell() ~= nil and not InCombat()
+		and SaysNo(UnitIsDeadOrGhost, "player") and SaysNo(_G.UnitOnTaxi, "player")
+		and UnitExists("target") and Plain(UnitCanAttack("player", "target")) == true
+		and Plain(UnitIsDeadOrGhost("target")) == false) and true or false
+end
+
+local function PullForget()
+	pullState, pullPending = nil, nil
+end
+
+local pullTicker
+local function PullCheck()
+	if not PullWanted() then
+		PullForget()
+		pullTicker:Set(false)
+		return
+	end
+	local inRange = RangeAnswer(C_Spell.IsSpellInRange, ns.GetPullSpell(), "target")
+	if inRange == nil then return end
+	if pullState == nil then
+		pullState, pullPending = inRange, nil
+	elseif inRange == pullState then
+		pullPending = nil
+	elseif pullPending ~= inRange then
+		pullPending = inRange
+	else
+		pullState, pullPending = inRange, nil
+		PlayAlertSound(inRange and "soundPullIn" or "soundPullOut")
+	end
+end
+pullTicker = ns.Ticker(0.25, PullCheck)
+
+-- A new target, a fight's start or end, death, a taxi, a new pick: the
+-- next answer only sets where the target is.
+local function PullRestart()
+	PullForget()
+	PullCheck()
+	pullTicker:Set(PullWanted())
+end
+
+-- A spell name, or nil, "" or false for None. True if it changed.
+function ns.SetPullSpell(name)
+	if not HUDiniDB then return false end
+	if name == "" or name == false then name = nil end
+	if name ~= nil and type(name) ~= "string" then return false end
+	if ns.ClassDB().pullSpell == name then return false end
+	ns.ClassDB().pullSpell = name
+	PullRestart()
+	return true
+end
+
+local pullEvents = CreateFrame("Frame")
+for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+	"PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do
+	pcall(pullEvents.RegisterEvent, pullEvents, event)
+end
+pullEvents:SetScript("OnEvent", PullRestart)
+
+-- A stop forgets where the target was, so the next start plays nothing
+-- for it (a duel's end and the next duel).
+function ns.UpdatePullTicker()
+	local on = PullWanted()
+	if not on then PullForget() end
+	pullTicker:Set(on)
+end
+
+end
+
+--------------------------------------------------------------------------------
 -- Samples for test mode (TICK-0067)
 --
 -- TestMode.lua calls ns.ShowAlertSamples(true) at /hud test and (false) at
@@ -2114,6 +2498,7 @@ end)
 
 local SAMPLE_TEXTURES = {
 	keepUp     = "Interface\\Icons\\Ability_Warrior_BattleShout",
+	shield     = "Interface\\Icons\\Spell_Shadow_DetectLesserInvisibility", -- Mana Shield
 	tankBuff   = "Interface\\Icons\\Spell_Holy_SealOfFury",            -- Righteous Fury
 	pet        = "Interface\\Icons\\Ability_Hunter_BeastSoothe",       -- Revive Pet
 	ownBuff    = "Interface\\Icons\\Spell_Holy_MagicalSentry",      -- Arcane Intellect
@@ -2144,6 +2529,12 @@ local function ShowSamples(db)
 	local keepUp = KeepUpIcon(health)
 	keepUp:Hide()
 	if db.warnKeepUp and db.showHealth then SampleIcon(keepUp, health, SAMPLE_TEXTURES.keepUp) end
+	-- The shield (TICK-0260): for a class file with a shield list.
+	local shield = ShieldIcon(health)
+	shield:Hide()
+	if db.warnShield and db.showHealth and next(ns.ClassValue("shield") or {}) then
+		SampleIcon(shield, health, SAMPLE_TEXTURES.shield)
+	end
 	-- Only when you know the class file's tank buff: its row shows then
 	-- (TICK-0208).
 	local tank = TankBuffIcon(health)
@@ -2557,6 +2948,399 @@ readyEvents:SetScript("OnEvent", function(_, event, _, _, spellID)
 end)
 
 --------------------------------------------------------------------------------
+-- 10. Execute spells: a glow and a sound while one is usable on your target
+--------------------------------------------------------------------------------
+
+-- The class file's execute list names the spells you can use only while
+-- your target's health is low: on WoW Forever a Warrior's Execute and a
+-- Paladin's Hammer of Wrath, both at 20% or less (TICK-0280 Notes).
+--
+-- The signal. HUDini never reads the target's health: it is secret in a
+-- fight (TICK-0098), and a secret cannot be compared. The game already
+-- knows the rule, so HUDini asks it: C_Spell.IsSpellUsable(id) gives
+-- usable and insufficientPower, and carries no secret flag in the client's
+-- API docs (TICK-0156). Not usable with insufficientPower true (the game's
+-- action button paints that blue) only keeps a spell on that was plainly
+-- usable on the same target, so a Warrior's glow does not blink after each
+-- Execute spends the rage. It never turns one on: the game may check your
+-- power before your target's health, and then a high target at 0 rage
+-- answers the same.
+-- The game's spell activation glow (Core.lua, the proc glow) is not the
+-- signal: Forever's data says nothing of one for these spells. Where the
+-- game shows it on the same icon, both light that icon's one glow frame,
+-- so they never double.
+--
+-- A spell is on while: you know it; your target is there, an enemy you can
+-- attack, and alive; and the game says usable (or power alone is short,
+-- after a usable on this target). A plain no to any of these is off. Any answer the game will
+-- not give (a secret, an error, no answer) is "cannot tell": no glow, and
+-- the last plain answer stays, so no sound comes from a guess.
+--
+-- Saved per class:
+--   executeGlow[name]   = false   the usable glow is off (nothing saved: on)
+--   executeSounds[name] = choice  a sound (key and volume; nothing: off)
+-- The glow lights every HUD icon of the spell, any rank, by name. The
+-- sound plays once at a change from a plain off to a plain on: a new
+-- target that is low counts, a new low target after a low one does not;
+-- never again while it stays on, never on a repeat. It wakes no hidden
+-- HUD: the HUD shows in a fight anyway.
+--
+-- When: every event that can change the answer (SPELL_UPDATE_USABLE, a new
+-- target, your target's health, flags or faction, a new spell or icon)
+-- asks for one look a frame later, however many came in that frame. The
+-- game has then caught up with the new target, and that look alone decides
+-- the glow and the sound. The events are heard only while a spell you know
+-- has its glow or its sound on.
+
+ns.EXECUTE_SOUND_DEFAULT = "voiceExecute" -- locale: skip a sound key
+
+-- Section 10 is one function, run once at load: the file's main chunk is
+-- near Lua's limit of 200 locals, and a function has 200 of its own. It
+-- gives back only the debug report, for ns.ReportAlerts.
+local ExecuteReport = (function()
+	local function ExecuteName(name)
+		return type(name) == "string" and name ~= "" and HUDiniDB ~= nil
+	end
+
+	local function ExecutePart(key, name)
+		if not ExecuteName(name) then return nil end
+		local saved = ns.ClassDB()[key]
+		if type(saved) == "table" then return saved[name] end
+		return nil
+	end
+
+	-- Save one part (nil clears it); the watch takes the change at once.
+	local function SaveExecutePart(key, name, value)
+		local mine = ns.ClassDB()
+		mine[key] = type(mine[key]) == "table" and mine[key] or {}
+		mine[key][name] = value
+		if next(mine[key]) == nil then mine[key] = nil end
+		if ns.RefreshExecuteAlerts then ns.RefreshExecuteAlerts() end
+	end
+
+	-- The class file's execute spells, in its order, each once.
+	function ns.ExecuteSpells()
+		local out, seen = {}, {}
+		local list = ns.ClassDefault and ns.ClassDefault("execute")
+		for _, name in ipairs(type(list) == "table" and list or {}) do
+			if type(name) == "string" and name ~= "" and not seen[name] then
+				seen[name] = true
+				out[#out + 1] = name
+			end
+		end
+		return out
+	end
+
+	-- The usable glow: on until you turn it off (D-062).
+	function ns.GetExecuteGlow(name)
+		if not ExecuteName(name) then return false end
+		return ExecutePart("executeGlow", name) ~= false
+	end
+
+	-- Turn one spell's usable glow on or off. True if it changed.
+	function ns.SetExecuteGlow(name, on)
+		if not ExecuteName(name) then return false end
+		on = on and true or false
+		if ns.GetExecuteGlow(name) == on then return false end
+		local value = false
+		if on then value = nil end
+		SaveExecutePart("executeGlow", name, value)
+		return true
+	end
+
+	-- The sound as a choice (key and volume), or false when off.
+	function ns.GetExecuteSoundValue(name)
+		local saved = ExecutePart("executeSounds", name)
+		if not saved then return false end
+		return ns.SoundChoice(saved, ns.EXECUTE_SOUND_DEFAULT) or false
+	end
+
+	-- The same as a key of ns.SoundKeys(), or "off".
+	function ns.GetExecuteSound(name)
+		local c = ns.GetExecuteSoundValue(name)
+		return c and c.key or "off"
+	end
+
+	-- Pick one spell's sound: "off" or false, a key (at the volume it has now,
+	-- else full), or a choice. Any other key changes nothing. True if it
+	-- changed.
+	function ns.SetExecuteSound(name, pick)
+		if not ExecuteName(name) then return false end
+		local now = ns.GetExecuteSoundValue(name)
+		if pick == "off" or pick == false or pick == nil then
+			if not now then return false end
+			SaveExecutePart("executeSounds", name, nil)
+			return true
+		end
+		local c = type(pick) == "table" and ns.NewSoundChoice(pick.key, pick.volume)
+			or ns.NewSoundChoice(pick, now and now.volume)
+		if not c or ns.SameSound(now, c) then return false end
+		SaveExecutePart("executeSounds", name, c)
+		return true
+	end
+
+	-- A unit API's plain answer: true and the value, or false when the game
+	-- will not give one (no API, an error, a secret).
+	local function PlainAnswer(fn, ...)
+		if type(fn) ~= "function" then return false end
+		local ok, v = pcall(fn, ...)
+		if not ok or IsSecret(v) then return false end
+		return true, v
+	end
+
+	-- true: your target is an enemy you can attack, alive. false: plainly not
+	-- (none, one you cannot attack, a dead one). nil: the game will not say.
+	local function ExecuteTarget()
+		local okThere, there = PlainAnswer(UnitExists, "target")
+		if not okThere then return nil end
+		if not there then return false end
+		local okAttack, attack = PlainAnswer(UnitCanAttack, "player", "target")
+		if not okAttack then return nil end
+		if not attack then return false end
+		local okDead, dead = PlainAnswer(UnitIsDeadOrGhost, "target")
+		if not okDead then return nil end
+		if dead then return false end
+		return true
+	end
+
+	-- true: the game says you can use the spell now. "power": it says no,
+	-- and that your power is short. false: it says no. nil: it will not say.
+	local function ExecuteUsable(id)
+		local api = C_Spell and C_Spell.IsSpellUsable
+		if type(api) ~= "function" then return nil end
+		local ok, usable, noPower = pcall(api, id)
+		if not ok or IsSecret(usable) or IsSecret(noPower) then return nil end
+		if usable == nil then return nil end
+		if usable then return true end
+		if noPower then return "power" end
+		return false
+	end
+
+	-- One spell's answer now: true, "power", false, or nil (ExecuteUsable).
+	-- With no target to use it on, it is plainly off whatever the spell says.
+	local function ExecuteNow(id)
+		local target = ExecuteTarget()
+		if target ~= true then return target end
+		return ExecuteUsable(id)
+	end
+
+	-- The HUD icons that show the spell, by spell ID: any rank on your bars.
+	-- Kept for the frame (GetTime does not change in one) while the HUD's
+	-- list is the same table.
+	local execIconAt, execIconList, execIconCache = nil, nil, {}
+	local function ExecuteIconIDs(name)
+		local hud = ns.HUDini
+		local now, list = GetTime(), hud and hud.spells
+		if execIconAt ~= now or execIconList ~= list then
+			execIconAt, execIconList, execIconCache = now, list, {}
+		end
+		if execIconCache[name] then return execIconCache[name] end
+		local out = {}
+		execIconCache[name] = out
+		for _, e in ipairs(type(list) == "table" and list or {}) do
+			local id = e and e.spellID
+			if type(id) == "number" and not out[id] then
+				local ok, own = pcall(C_Spell.GetSpellName, id)
+				if ok and Plain(own) == name then out[id] = true end
+			end
+		end
+		return out
+	end
+
+	local execLast    = {} -- name -> the last plain answer: true on, false off
+	local execOnHere  = {} -- name -> true: plainly usable on this target (wiped at a new target)
+	local execLit     = {} -- glow source -> true while it is lit
+	local execWatched = false
+
+	-- Light every HUD icon of each spell in want; put out the rest.
+	local function ExecuteGlow(want)
+		local hud = ns.HUDini
+		if not (hud and hud.SetAlertGlow) then return end
+		local now = {}
+		for name in pairs(want) do
+			for id in pairs(ExecuteIconIDs(name)) do
+				now["execute:" .. name .. ":" .. id] = id -- locale: skip a glow source
+			end
+		end
+		for source in pairs(execLit) do
+			if not now[source] then
+				execLit[source] = nil
+				hud:SetAlertGlow(source, nil)
+			end
+		end
+		for source, id in pairs(now) do
+			if not execLit[source] then
+				execLit[source] = true
+				hud:SetAlertGlow(source, id)
+			end
+		end
+	end
+
+	-- One look at every execute spell. A spell you do not know, or with both
+	-- parts off, forgets its last answer: turned on later, it starts fresh.
+	--
+	-- Too little power alone ("power") only keeps a spell on: one that was
+	-- plainly usable on this same target stays on after an Execute spends
+	-- the rage. It never turns a spell on, as the game may check your power
+	-- before your target's health: at 0 rage a high target answers the
+	-- same. So the sound needs a plain usable after a plain off.
+	local function ExecuteLook()
+		local want = {}
+		if HUDiniDB and ns.ClassToken() then
+			for _, name in ipairs(ns.ExecuteSpells()) do
+				local glow, sound = ns.GetExecuteGlow(name), ns.GetExecuteSoundValue(name)
+				local id = (glow or sound) and Known(name)
+				if id then
+					local on = ExecuteNow(id)
+					if on == "power" then
+						if execLast[name] == true and execOnHere[name] then
+							on = "kept"
+						else
+							on = false
+						end
+					end
+					if on == true or on == "kept" then
+						if glow then want[name] = true end
+						if on == true and sound and execLast[name] == false then
+							ns.PlaySoundChoice(sound, ns.EXECUTE_SOUND_DEFAULT)
+						end
+						if on == true then execOnHere[name] = true end
+						execLast[name] = true
+					elseif on == false then
+						execLast[name], execOnHere[name] = false, nil
+					end
+				else
+					execLast[name], execOnHere[name] = nil, nil
+				end
+			end
+		end
+		ExecuteGlow(want)
+	end
+
+	-- One look a frame later, however many events came in this one.
+	local execDue = false
+	local function ExecuteLate()
+		execDue = false
+		ExecuteLook()
+	end
+	local function ExecuteSoon()
+		if execDue or not execWatched then return end
+		execDue = true
+		C_Timer.After(0, ExecuteLate)
+	end
+
+	local execEvents = CreateFrame("Frame")
+	-- Heard only while a spell is watched (SetExecuteEvents).
+	local EXECUTE_EVENTS = { "SPELL_UPDATE_USABLE", "ACTIONBAR_UPDATE_USABLE", "PLAYER_TARGET_CHANGED",
+		"ACTIONBAR_SLOT_CHANGED", "UPDATE_SHAPESHIFT_FORM" } -- locale: skip event names
+	local EXECUTE_TARGET_EVENTS = { "UNIT_HEALTH", "UNIT_FLAGS", "UNIT_FACTION" } -- locale: skip event names
+
+	local function SetExecuteEvents(on)
+		for _, event in ipairs(EXECUTE_EVENTS) do
+			if on then
+				pcall(execEvents.RegisterEvent, execEvents, event)
+			else
+				pcall(execEvents.UnregisterEvent, execEvents, event)
+			end
+		end
+		for _, event in ipairs(EXECUTE_TARGET_EVENTS) do
+			if on then
+				pcall(execEvents.RegisterUnitEvent, execEvents, event, "target")
+			else
+				pcall(execEvents.UnregisterEvent, execEvents, event)
+			end
+		end
+	end
+
+	-- Watch again from your choices and the spells you know, then look at
+	-- once (a part turned on or off, a spell learned, the login).
+	function ns.RefreshExecuteAlerts()
+		local watched = false
+		if HUDiniDB and ns.ClassToken() then
+			for _, name in ipairs(ns.ExecuteSpells()) do
+				if (ns.GetExecuteGlow(name) or ns.GetExecuteSoundValue(name)) and Known(name) then
+					watched = true
+				end
+			end
+		end
+		if watched ~= execWatched then
+			execWatched = watched
+			SetExecuteEvents(watched)
+		end
+		ExecuteLook()
+	end
+
+	pcall(execEvents.RegisterEvent, execEvents, "PLAYER_ENTERING_WORLD")
+	pcall(execEvents.RegisterEvent, execEvents, "SPELLS_CHANGED")
+	execEvents:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_ENTERING_WORLD" or event == "SPELLS_CHANGED" then
+			ns.RefreshExecuteAlerts()
+			-- A class file with no execute list never gets one: the class
+			-- files register at load, before the first PLAYER_ENTERING_WORLD,
+			-- and a spell you learn or a respec does not change the list.
+			-- So that class stops listening.
+			if ns.ClassToken() and #ns.ExecuteSpells() == 0 then
+				pcall(execEvents.UnregisterEvent, execEvents, "PLAYER_ENTERING_WORLD")
+				pcall(execEvents.UnregisterEvent, execEvents, "SPELLS_CHANGED")
+			end
+			return
+		end
+		-- A new target: what was usable on the last one counts for nothing.
+		if event == "PLAYER_TARGET_CHANGED" then wipe(execOnHere) end
+		ExecuteSoon()
+	end)
+
+	-- A new scan fills the HUD's list in place: the icons may hold another
+	-- rank, so their IDs are read again (as in DebuffWatch.lua).
+	if ns.HUDini and type(ns.HUDini.Scan) == "function" then
+		hooksecurefunc(ns.HUDini, "Scan", function() -- locale: skip a method name
+			execIconAt = nil
+			ExecuteSoon()
+		end)
+	end
+
+	-- For /hud debug api: each execute spell and what the game says now.
+	-- locale: skip a debug report (/hud debug api), in English
+	local function Report(out, Mark)
+		local names = ns.ExecuteSpells()
+		if #names == 0 then
+			out("  Execute spells                        none")
+			return
+		end
+		local target = ExecuteTarget()
+		out("  Execute spells, target fits           " .. (target == nil and "cannot tell" or Mark(target)))
+		for _, name in ipairs(names) do
+			local id = Known(name)
+			local line = "    " .. name .. ": known " .. Mark(id) .. ", usable glow " .. Mark(ns.GetExecuteGlow(name))
+				.. ", sound " .. ns.GetExecuteSound(name)
+			if id and C_Spell and C_Spell.IsSpellUsable then
+				local ok, usable, noPower = pcall(C_Spell.IsSpellUsable, id)
+				local function Show(v)
+					if not ok then return "error" end
+					if IsSecret(v) then return "secret" end
+					return tostring(v)
+				end
+				line = line .. ", IsSpellUsable " .. Show(usable) .. " " .. Show(noPower)
+			end
+			local now = "not asked"
+			if id then
+				local v = ExecuteNow(id)
+				if v == nil then
+					now = "cannot tell"
+				elseif v == "power" then
+					now = "power only (kept on only after a usable on this target)"
+				else
+					now = v and "on" or "off"
+				end
+			end
+			out(line .. ", now " .. now .. ", last " .. tostring(execLast[name]))
+		end
+	end
+	-- locale: end
+	return Report
+end)()
+
+--------------------------------------------------------------------------------
 -- Wiring
 --------------------------------------------------------------------------------
 
@@ -2564,6 +3348,7 @@ function ns.UpdateAlerts()
 	if not HUDiniDB or samples then return end
 	UpdateOwnBuffIcon()
 	UpdateKeepUpIcon()
+	UpdateShieldIcon()
 	UpdateTankBuffIcon()
 	UpdateDispelTint()
 	UpdateRacialGlow()
@@ -2575,6 +3360,7 @@ function ns.UpdateAlerts()
 	UpdateBaitIcon()
 	baitTicker:Set(BaitWanted())
 	targetTicker:Set(TargetTickerWanted())
+	ns.UpdatePullTicker()
 end
 
 function ns.RefreshAlerts()
@@ -2613,6 +3399,7 @@ function ns.ReportAlerts(out)
 	end
 	out("  Dispel spells known                   " .. count)
 	out("  Dispellable debuff on you now         " .. dispelNow)
+	out("  Power bar dispel tint                 " .. DispelTintNow())
 	out("  Purge spell known                     " .. Mark(purgeID))
 	local watched = {}
 	for id, name in pairs(watchIDs) do
@@ -2621,6 +3408,7 @@ function ns.ReportAlerts(out)
 	end
 	table.sort(watched)
 	out("  Cooldown ready alerts                 " .. (#watched > 0 and table.concat(watched, ", ") or "none"))
+	ExecuteReport(out, Mark)
 	-- Missing items (TICK-0182): each row, and each item ID with the game's
 	-- name for it and the count in your bags. A name proves the ID.
 	local rows = ns.MissingItemRows and ns.MissingItemRows() or {}
@@ -2688,6 +3476,9 @@ local PET_EVENTS = { SPELLS_CHANGED = true, PET_BAR_UPDATE = true, UNIT_PET = tr
 pcall(events.RegisterEvent, events, "SPELLS_CHANGED")
 pcall(events.RegisterEvent, events, "PET_BAR_UPDATE")
 pcall(events.RegisterUnitEvent, events, "UNIT_PET", "player")
+-- The game lifts a restriction: a look it refused can read now, so a kept
+-- dispel tint (TICK-0269) goes when its debuff went in the fight.
+pcall(events.RegisterEvent, events, "ADDON_RESTRICTION_STATE_CHANGED")
 -- UNIT_AURA comes from the one handler in Auras.lua (TICK-0065).
 events:SetScript("OnEvent", function(self, event)
 	if PET_EVENTS[event] then wipe(petCache) end

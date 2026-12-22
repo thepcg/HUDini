@@ -36,7 +36,7 @@ H.test("the 8 new voices are in the list, in name order", function()
 			last = key
 		end
 	end
-	H.eq(#keys, 32, "8 game sounds and 24 voices")
+	H.eq(#keys, 34, "8 game sounds and 26 voices (TICK-0264 added 2)")
 end)
 
 H.test("each new voice has a menu name", function()

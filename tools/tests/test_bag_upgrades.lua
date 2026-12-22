@@ -60,7 +60,10 @@ local function World(on, opts)
 	w.stats = {}
 	w.dual = false
 	env.issecretvalue = function(v) return v ~= nil and w.secret[v] == true end
-	env.HUDiniDB = { showBagUpgrades = on and true or false }
+	-- The sell marks and the delete button are off here: test_bag_sell.lua
+	-- and test_bag_delete.lua test them.
+	env.HUDiniDB = { showBagUpgrades = on and true or false, bagSellCommon = false, bagSellBound = false,
+		bagDeleteGray = false }
 	env.CanDualWield = function() return w.dual end
 	env.ItemLocation = {
 		CreateFromBagAndSlot = function(_, bag, slot) return { key = bag .. ":" .. slot } end,

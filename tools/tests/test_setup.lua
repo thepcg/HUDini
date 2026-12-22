@@ -1079,10 +1079,10 @@ end)
 
 H.test("step 7: a gray box keeps its check and takes no click", function()
 	local w, ns, db = ClassWorld({ "Evocation" }, nil, function(ns) ns.SetKeepUpSound("alarmClock") end)
-	db.warnKeepUp, db.warnOwnBuff = false, false
+	db.warnKeepUp, db.warnOwnBuff, db.warnShield = false, false, false
 	ClassPage(w)
 	local sound = Minis(w)[2]
-	H.eq(sound.enabled, false, "gray as its Options row: both buff reminders off")
+	H.eq(sound.enabled, false, "gray as its Options row: the three buff reminders off")
 	H.eq(sound.checked, true, "it still shows its check")
 	H.eq(sound.note, nil, "no note")
 	TickMini(w, SOUND)

@@ -79,7 +79,8 @@ Leave out a field when the class has no spell for it. HUDini then builds no opti
 | `interrupt` | The spell that stops an enemy cast. The interrupt alert outlines a cast it can stop | `"Spell"` |
 | `dispel` | One spell for each debuff type you can remove from yourself: `Curse`, `Poison`, `Disease`, `Magic` | `{ Curse = "Spell", Poison = "Spell" }` |
 | `purge` | The spell that removes a buff from an enemy. Use the table shape when it takes only stealable buffs | `"Spell"`, or `{ spell = "Spell", stealable = true }` |
-| `keepUp` | The combat buffs: buffs you keep on in a fight. In a fight with none of them on, the "Combat buff is off" alert shows the first one you know | `{ "Spell", "Spell" }` |
+| `keepUp` | The combat buffs: buffs you keep on in a fight. In a fight with none of them on, the "Combat buff is off" alert shows the first one you know. The player can pick another on the Your class page. Leave it out to start the pick as None | `{ "Spell", "Spell" }` |
+| `shield` | The shields: protective spells you put up for a fight, like a Mage's Ice Barrier and Mana Shield. In a fight with none of them on, the "Shield is off" alert shows the first one you know. It has its own row, so a combat buff that is not a shield never hides it | `{ "Spell", "Spell" }` |
 | `resource` | A row of pips above your bars: the stacks of a buff, or a power like combo points | `{ aura = "Buff", max = 5 }`, or `{ power = "ComboPoints", onlyWith = "ENERGY" }`, or `nil` |
 | `auraMap` | Extra buff names that light an icon, when the buff's name differs from the spell's | `{ ["Spell"] = { "Buff" } }` |
 | `weaponBuff` | The weapon buffs of the class. Know one of them, and each weapon in your hands needs one on it | `{ "Spell", "Spell" }` |

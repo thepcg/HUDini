@@ -10,6 +10,8 @@
 	  health, power, druidmana, resource, playercast, xp, targethealth,
 	  targetpower, targetcast, tot, pet   (ns.BAR_LOOK_IDS)
 	  timer:<spell>   one cooldown's timer bar (the spell's client name)
+	  timer:dot:<spell>   your debuff's timer bar (TICK-0218)
+	  timer:buff:<spell>  a buff timer's bar (TICK-0275)
 
 	A look has three fields:
 	  texture   "same" (follow Bar texture), a texture key (built-in or
@@ -87,6 +89,18 @@ end
 
 function ns.TimerLookId(spell)
 	return "timer:" .. tostring(spell)
+end
+
+-- A buff timer's bar (TICK-0275): a look apart from the
+-- spell's cooldown bar, so a spell with both keeps two.
+function ns.BuffTimerLookId(spell)
+	return "timer:buff:" .. tostring(spell)
+end
+
+-- Your debuff's bar (TICK-0218), for the same reason: a Shaman's Flame
+-- Shock has a cooldown bar and a debuff bar, each with its own look.
+function ns.DebuffTimerLookId(spell)
+	return "timer:dot:" .. tostring(spell)
 end
 
 --------------------------------------------------------------------------------
@@ -231,9 +245,15 @@ function ns.SetLookOnAllTimers(fromId)
 	local look = ns.BarLook(fromId)
 	local repaint = ns.RepaintLooks
 	ns.RepaintLooks = nil
-	local spells = ns.CooldownSpells and ns.CooldownSpells() or {}
-	for _, spell in ipairs(spells) do
-		local id = ns.TimerLookId(spell)
+	-- Every timer bar: the cooldowns', your debuffs' (TICK-0218) and the
+	-- buff timers' (TICK-0275), each by its own id.
+	local ids = {}
+	for _, spell in ipairs(ns.CooldownSpells and ns.CooldownSpells() or {}) do ids[#ids + 1] = ns.TimerLookId(spell) end
+	for _, spell in ipairs(ns.DebuffSpells and ns.DebuffSpells() or {}) do ids[#ids + 1] = ns.DebuffTimerLookId(spell) end
+	for _, spell in ipairs(ns.BuffTimerSpells and ns.BuffTimerSpells() or {}) do
+		ids[#ids + 1] = ns.BuffTimerLookId(spell)
+	end
+	for _, id in ipairs(ids) do
 		Put(id, "texture", look.texture, true)
 		Put(id, "gradient", look.gradient)
 		Put(id, "color", look.color)

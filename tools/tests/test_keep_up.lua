@@ -188,7 +188,8 @@ end)
 
 -- Every class with a keep-up list: its buff seen on before a fight is not
 -- "missing" in the fight, and seen off it is.
-for _, c in ipairs({ { "PALADIN", "Paladin" }, { "MAGE", "Mage" }, { "WARRIOR", "Warrior" } }) do
+-- The Mage has none since TICK-0260: its shields are a list of their own.
+for _, c in ipairs({ { "PALADIN", "Paladin" }, { "WARRIOR", "Warrior" } }) do
 	H.test(c[2] .. ": a hidden keep-up buff is not missing", function()
 		local probe = H.world()
 		probe.class, probe.className = c[1], c[2]
@@ -436,4 +437,142 @@ H.test("in a quiet form (Travel Form): no keep-up icon in the fight", function()
 	w:fire("UPDATE_SHAPESHIFT_FORM")
 	w:fire("UNIT_AURA", "player")
 	H.eq(Shown(w), "tex" .. SOR, "caster form again: the icon")
+end)
+
+--------------------------------------------------------------------------------
+-- The shield (TICK-0260)
+--
+-- The Mage class file's shield list { "Ice Barrier", "Mana Shield" } is a
+-- watch of its own: an icon by the health bar in a fight only, apart from
+-- the combat buff. DK's Mage keeps the saved combat buff pick { "Arcane
+-- Intellect" }. The live class files.
+--------------------------------------------------------------------------------
+
+local AI, MS = 1459, 1463
+
+-- Every alert icon shown now, by its texture.
+local function AllShown(w)
+	local on = {}
+	for _, f in ipairs(w.frames) do
+		if f.tex and f.edge and f:IsShown() then on[rawget(f.tex, "shows")] = true end
+	end
+	return on
+end
+
+-- DK's Mage: Arcane Intellect picked and on. spells: what the Mage knows.
+local function Mage(spells, before)
+	local w, ns = World(before, "MAGE", "Mage", spells or { [AI] = "Arcane Intellect", [MS] = "Mana Shield" }, true)
+	ns.ClassDB().keepUp = { "Arcane Intellect" }
+	Aura(w, "Arcane Intellect", 3600)
+	return w, ns
+end
+
+H.test("the shield: its icon in a fight only, with the Arcane Intellect pick saved", function()
+	local w = Mage()
+	NoAura(w, "Mana Shield")
+	H.eq(Shown(w), nil, "out of a fight: no shield icon")
+	Fight(w, true)
+	H.eq(Shown(w), "tex" .. MS, "in a fight, Mana Shield off: its icon")
+	Cast(w, MS)
+	H.eq(Shown(w), nil, "Mana Shield cast: the icon goes")
+	Fight(w, false)
+	NoAura(w, "Mana Shield")
+	H.eq(Shown(w), nil, "out of a fight again: no shield icon")
+end)
+
+H.test("the shield: no icon when no shield is known", function()
+	local w = Mage({ [AI] = "Arcane Intellect" })
+	NoAura(w, "Mana Shield")
+	Fight(w, true)
+	H.eq(Shown(w), nil, "no shield spell known: nothing")
+end)
+
+H.test("the shield: its row off on the Alerts page gives no icon", function()
+	local w = Mage()
+	w.env.HUDiniDB.warnShield = false
+	NoAura(w, "Mana Shield")
+	Fight(w, true)
+	H.eq(Shown(w), nil, "Remind me of my shield off: nothing")
+end)
+
+H.test("the shield and the combat buff off: both icons at once", function()
+	local w = Mage()
+	NoAura(w, "Mana Shield")
+	NoAura(w, "Arcane Intellect")
+	Fight(w, true)
+	local on = AllShown(w)
+	H.ok(on["tex" .. AI], "the Arcane Intellect icon")
+	H.ok(on["tex" .. MS], "the shield icon")
+end)
+
+-- A secret aura ID goes through ns.Plain: it is "the game will not say",
+-- not "on", so the shield goes by what HUDini last saw (off). A fight that
+-- shows your auras (w.hidden false) reads Mana Shield with ID 77.
+local function SecretRun(secret)
+	local w = Mage(nil, function(w)
+		w.secret = {}
+		w.env.issecretvalue = function(v) return v ~= nil and w.secret[v] == true end
+	end)
+	NoAura(w, "Mana Shield")
+	w.combat = true
+	w:fire("PLAYER_REGEN_DISABLED")
+	w:runTimers()
+	w.secret[77] = secret or nil
+	w.auras["Mana Shield"] = { auraInstanceID = 77, expirationTime = w.time + 60 }
+	w:fire("UNIT_AURA", "player")
+	return Shown(w)
+end
+
+H.test("the shield: a secret aura ID is not read as on", function()
+	H.eq(SecretRun(false), nil, "a plain ID: Mana Shield on, no icon")
+	H.eq(SecretRun(true), "tex" .. MS, "a secret ID: last seen off, the icon stays")
+end)
+
+-- Review finding 2: "the game will not say" (nil) is not "off". Your auras
+-- hidden from the login on, so HUDini never saw Mana Shield: no icon and
+-- no sound in the fight.
+H.test("the shield: never seen, hidden in the fight: no icon, no sound", function()
+	local w, ns = Mage(nil, function(w) w.hidden = true end)
+	local played = 0
+	ns.SetKeepUpSound(true)
+	ns.PlaySoundChoice = function() played = played + 1 end
+	Fight(w, true)
+	H.eq(ns.ShieldState({ "Ice Barrier", "Mana Shield" }), nil, "the game will not say")
+	H.eq(AllShown(w)["tex" .. MS], nil, "no shield icon")
+	H.eq(played, 0, "no sound")
+end)
+
+-- Review finding 3: the shield sounds on its own. A shield you never cast
+-- stays off all fight; Arcane Intellect ending later still sounds. Both off
+-- when the fight starts: one sound.
+local function Sounding(w, ns)
+	local played = { n = 0 }
+	H.eq(ns.SetKeepUpSound(true), true, "the buff sound on")
+	ns.PlaySoundChoice = function() played.n = played.n + 1 end
+	return played
+end
+
+H.test("the shield off all fight: Arcane Intellect ending later still sounds", function()
+	local w, ns = Mage()
+	local played = Sounding(w, ns)
+	NoAura(w, "Mana Shield")
+	Fight(w, true)
+	H.eq(played.n, 1, "the shield icon: heard")
+	w.time = w.time + 3601
+	w:fire("UNIT_AURA", "player")
+	H.ok(AllShown(w)["tex" .. AI], "Arcane Intellect ran out: its icon")
+	H.eq(played.n, 2, "heard again, with the shield icon still on")
+	w:fire("UNIT_AURA", "player")
+	H.eq(played.n, 2, "a second look: no third sound")
+end)
+
+H.test("the shield and Arcane Intellect off as the fight starts: one sound", function()
+	local w, ns = Mage()
+	local played = Sounding(w, ns)
+	NoAura(w, "Mana Shield")
+	NoAura(w, "Arcane Intellect")
+	Fight(w, true)
+	local on = AllShown(w)
+	H.ok(on["tex" .. AI] and on["tex" .. MS], "both icons")
+	H.eq(played.n, 1, "one sound for both")
 end)

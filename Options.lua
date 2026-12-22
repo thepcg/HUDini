@@ -128,15 +128,22 @@ function ns.RetextFlairTips()
 	for _, fn in ipairs(flairFns) do fn() end
 end
 
--- The tooltip shows on mouseover of the header's text.
-local function Header(layout, text, tooltip)
+-- The tooltip shows on mouseover of the header's text. advanced: this
+-- header opens the page's set-once part in place of an Advanced header
+-- (below); data.advanced marks it, so the tests find where that part starts.
+local function Header(layout, text, tooltip, advanced)
 	local initializer = Remember(CreateSettingsListSectionHeaderInitializer(text, tooltip), tooltip)
+	if advanced and type(initializer.data) == "table" then initializer.data.advanced = true end
 	layout:AddInitializer(initializer)
 	return initializer
 end
 
--- The header every page puts its set-once rows under.
-local function Advanced(layout) return Header(layout, Text("opt.head.advanced")) end
+-- The header every page puts its set-once rows under. Only where rows come
+-- right under it: the game draws every header alike, so an Advanced header
+-- with only more headers under it read as an empty section (TICK-0274).
+-- A page whose set-once part starts with a group of its own opens it with
+-- that group's header, passed advanced = true.
+local function Advanced(layout) return Header(layout, Text("opt.head.advanced"), nil, true) end
 
 -- A button on a row of its own.
 local function Button(layout, label, buttonText, click, tooltip)
@@ -223,6 +230,108 @@ local function Under(child, when, ...)
 	if child and child.Indent then child:Indent() end
 	if type(when) == "string" then return GreyUnless(child, On(when), when) end
 	return GreyUnless(child, when, ...)
+end
+
+-- A row with a one-line text box for a saved text (TICK-0265). The text is
+-- saved on Enter and when the box loses focus, only when the player changed
+-- it; Escape puts the saved text back. Defaults fills the box again; /hud
+-- reset writes the saves directly, so the box shows the new text on the
+-- page's next draw, and an unchanged box never writes its old text back.
+-- The template's own focus-lost script (it clears the highlight) still runs,
+-- and the template's scripts come back when the frame goes to another row.
+-- The box is grayed while when() is false, on each draw and on each change
+-- of the keys when() reads: on the bare row template the game grays no
+-- part of a row (see ns.AddResourceLookRow). Returns the row's initializer
+-- (nil without the game's element initializer, as in the test harness; the
+-- setting is registered all the same).
+local TEXT_ROW_HEIGHT, TEXT_BOX_WIDTH, TEXT_MAX = 26, 220, 120
+local TEXT_SCRIPTS = { "OnEnterPressed", "OnEscapePressed", "OnEditFocusLost" }
+local function TextRowPaint(frame, on)
+	local box = frame and frame.hudiniTextBox
+	if not box then return end
+	box:SetEnabled(on)
+	box:SetAlpha(on and 1 or 0.5)
+end
+local function InitTextRow(init, frame)
+	-- The bare template's missing OnLoad (TICK-0240, ReadyRow in Sounds.lua).
+	if frame.cbrHandles == nil and frame.OnLoad then frame:OnLoad() end
+	if frame.Init then frame:Init(init) end
+	local box = frame.hudiniTextBox
+	if not box then
+		box = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+		box:SetAutoFocus(false)
+		box:SetSize(TEXT_BOX_WIDTH, 22)
+		box:SetMaxLetters(TEXT_MAX)
+		-- Where the game puts a dropdown on its rows; the template's left
+		-- edge art sits a few pixels left of the box.
+		box:SetPoint("LEFT", frame, "CENTER", -74, 0)
+		box.hudiniTemplate = {}
+		for _, script in ipairs(TEXT_SCRIPTS) do
+			box.hudiniTemplate[script] = box:GetScript(script)
+		end
+		frame.hudiniTextBox = box
+	end
+	local data = init.data
+	local setting = data.textSetting
+	-- The text the box was last filled with: a box the player did
+	-- not change saves nothing.
+	local shown
+	local function Fill()
+		local v = setting:GetValue()
+		shown = type(v) == "string" and v or ""
+		box:SetText(shown)
+		box:SetCursorPosition(0)
+	end
+	local function Save()
+		local v = box:GetText()
+		-- The value-changed callback fills the box, and so sets shown.
+		if v ~= shown then setting:SetValue(v) end
+	end
+	local lost = box.hudiniTemplate.OnEditFocusLost
+	box:SetScript("OnEnterPressed", function(self) Save() self:ClearFocus() end)
+	box:SetScript("OnEscapePressed", function(self) Fill() self:ClearFocus() end)
+	-- A box that acts on Enter only (data.enterOnly: Add a buff timer,
+	-- TICK-0275) drops what was typed when it loses the focus: a click
+	-- elsewhere, or the row going to another page, adds nothing.
+	box:SetScript("OnEditFocusLost", function(self, ...)
+		if lost then lost(self, ...) end
+		if data.enterOnly then Fill() else Save() end
+	end)
+	box:Show()
+	Fill()
+	TextRowPaint(frame, data.boxOn())
+	if frame.cbrHandles then
+		frame.cbrHandles:SetOnValueChangedCallback(setting:GetVariable(), Fill, frame)
+		for _, key in ipairs(data.boxOnKeys) do
+			frame.cbrHandles:SetOnValueChangedCallback("HUDini_" .. key,
+				function() TextRowPaint(frame, data.boxOn()) end, frame)
+		end
+	end
+end
+local function ResetTextRow(_, frame)
+	local box = frame.hudiniTextBox
+	if box then
+		-- A box given up with the focus saves first, to its own setting.
+		box:ClearFocus()
+		for _, script in ipairs(TEXT_SCRIPTS) do
+			box:SetScript(script, box.hudiniTemplate[script])
+		end
+		TextRowPaint(frame, true)
+		box:Hide()
+	end
+	if frame.Release then frame:Release() end
+end
+local function TextRow(category, layout, key, label, tooltip, when, ...)
+	local setting = Register(category, key, Settings.VarType.String, label)
+	if not Settings.CreateElementInitializer then return end
+	local init = Settings.CreateElementInitializer("SettingsListElementTemplate",
+		{ name = label, tooltip = tooltip, textSetting = setting, boxOn = when, boxOnKeys = { ... } })
+	init.InitFrame, init.Resetter = InitTextRow, ResetTextRow
+	init.GetExtent = function() return TEXT_ROW_HEIGHT end
+	layout:AddInitializer(init)
+	if init.AddSearchTags then init:AddSearchTags(label) end
+	if init.Indent then init:Indent() end
+	return Remember(init, tooltip)
 end
 
 -- Label formatters.
@@ -679,7 +788,15 @@ local function BuildBars(category, layout)
 			{ "percent", Text("opt.barNumbers.percent"), Text("opt.barNumbers.percent.tip") },
 			{ "number", Text("opt.barNumbers.number"), Text("opt.barNumbers.number.tip") },
 			{ "both", Text("opt.barNumbers.both"), Text("opt.barNumbers.both.tip") },
+			{ "custom", Text("opt.barNumbers.custom"), Text("opt.barNumbers.custom.tip") },
 		} end)
+	-- TICK-0265: the Custom text, one box for the health bars and one for
+	-- the power bars, each for you and your target. Grayed unless Custom.
+	local function Custom() return HUDiniDB.barNumbers == "custom" end
+	TextRow(category, layout, "barTextHealth", Text("opt.barTextHealth"),
+		Text("opt.barTextHealth.tip"), Custom, "barNumbers")
+	TextRow(category, layout, "barTextPower", Text("opt.barTextPower"),
+		Text("opt.barTextPower.tip"), Custom, "barNumbers")
 	-- TICK-0107: a druid's mana under the power bar in Bear and Cat Form
 	-- (Bars.lua). Gray unless the power bar is on and your class can show
 	-- mana in a form (its powers list: the druid).
@@ -821,6 +938,8 @@ local function BuildAlerts(category, layout)
 	local alerts = {
 		{ "interrupt", "glowOnKickable", { "class_interrupt" } },
 		{ "keepUp", "warnKeepUp", { "class_keepUp" } },
+		-- The shield (TICK-0260): the class file's list only, no pick.
+		{ "shield", "warnShield", {} },
 		{ "dispel", "warnDispel", { "class_dispel_Curse", "class_dispel_Poison", "class_dispel_Disease", "class_dispel_Magic" } },
 		{ "purge", "showPurgeable", { "class_purge" } },
 	}
@@ -848,8 +967,7 @@ local function BuildAlerts(category, layout)
 	-- gets no Low mana rows; their settings are still registered, so
 	-- Defaults resets them.
 	if not ns.SOUND_ALERTS then return end
-	Advanced(layout)
-	Header(layout, Text("opt.head.soundAlerts"), Text("opt.head.soundAlerts.tip"))
+	Header(layout, Text("opt.head.soundAlerts"), Text("opt.head.soundAlerts.tip"), true)
 	local hasMana = tContains(ns.ClassPowerKeys(), "mana")
 	local LABEL = {
 		soundCombatStart = "opt.sound.combatStart", soundCombatEnd = "opt.sound.combatEnd",
@@ -1069,8 +1187,12 @@ local function BuildYourClass(category, layout)
 	-- class's start, a plain value known at build: Raid warning for a class
 	-- whose sound starts on (keepUpSoundOn), else Off. Defaults writes that
 	-- start at full volume, which saves as the start does (true).
+	-- The shield row (TICK-0260) counts only for a class file with a
+	-- shield list: a Shaman's is on by default but can show nothing.
 	local function KeepUpSoundOn()
-		return HUDiniDB.showHealth and (HUDiniDB.warnOwnBuff or HUDiniDB.warnKeepUp) and true or false
+		local shield = HUDiniDB.warnShield and ns.ClassDefault and ns.ClassDefault("shield") ~= nil
+		return HUDiniDB.showHealth and (HUDiniDB.warnOwnBuff or HUDiniDB.warnKeepUp or shield)
+			and true or false
 	end
 	local keepUpSetting = Proxy(category, "class_keepUpSound", Settings.VarType.String,
 		Text("opt.class.keepUpSound"),
@@ -1097,7 +1219,7 @@ local function BuildYourClass(category, layout)
 		enabled = KeepUpSoundOn,
 	}
 	local keepUpRow = ns.AddSoundRow and ns.AddSoundRow(category, layout, keepUpBind)
-	GreyUnless(Remember(keepUpRow, keepUpTip), KeepUpSoundOn, "showHealth", "warnOwnBuff", "warnKeepUp")
+	GreyUnless(Remember(keepUpRow, keepUpTip), KeepUpSoundOn, "showHealth", "warnOwnBuff", "warnKeepUp", "warnShield")
 	-- The picker's own tooltip follows a flair change, as the row's does.
 	flairFns[#flairFns + 1] = function()
 		keepUpBind.tip = Text("opt.class.keepUpSound.tip")
@@ -1114,7 +1236,7 @@ local function BuildYourClass(category, layout)
 			function()
 				return KeepUpSoundOn() and ns.GetKeepUpSoundValue ~= nil
 					and ns.SoundChoice(ns.GetKeepUpSoundValue(), ns.MISSING_SOUND_DEFAULT) ~= nil
-			end, "showHealth", "warnOwnBuff", "warnKeepUp", "class_keepUpSound")
+			end, "showHealth", "warnOwnBuff", "warnKeepUp", "warnShield", "class_keepUpSound")
 	end
 	-- The weapon buff alert (TICK-0250, TICK-0251): out of a fight, a weapon
 	-- you hold with no weapon buff shows in the own-buff icon by the health
@@ -1140,7 +1262,7 @@ local function BuildYourClass(category, layout)
 			WeaponBuffOn, "showHealth", "warnOwnBuff")
 	end
 	-- The game grays the label; the picker reads enabled on a repaint.
-	for _, key in ipairs({ "showHealth", "warnOwnBuff", "warnKeepUp" }) do
+	for _, key in ipairs({ "showHealth", "warnOwnBuff", "warnKeepUp", "warnShield" }) do
 		Settings.SetOnValueChangedCallback("HUDini_" .. key, function()
 			if ns.RepaintSoundPickers then ns.RepaintSoundPickers() end
 		end)
@@ -1225,6 +1347,49 @@ local function BuildYourClass(category, layout)
 		while usedName[name] do name, n = base .. "_" .. h .. "_" .. n, n + 1 end
 		return name
 	end
+	-- Your debuffs (TICK-0218): class_debuff_<letters>, by the same rule.
+	local hasDebuffRow, usedDebuffName = {}, {}
+	local function DebuffSettingName(spell)
+		local base = "class_debuff_" .. spell:gsub("[^%w]", "") -- locale: skip a setting name
+		if base == "class_debuff_" or usedDebuffName[base] then
+			local h = 5381
+			for i = 1, #spell do h = (h * 33 + spell:byte(i)) % 4294967296 end
+			local name, n = base .. "_" .. h, 1
+			while usedDebuffName[name] do name, n = base .. "_" .. h .. "_" .. n, n + 1 end
+			base = name
+		end
+		usedDebuffName[base] = true
+		return base
+	end
+	-- Execute spells (TICK-0280): class_execute_<letters>, by the same rule.
+	local hasExecRow, usedExecName = {}, {}
+	local function ExecSettingName(spell)
+		local base = "class_execute_" .. spell:gsub("[^%w]", "") -- locale: skip a setting name
+		if base == "class_execute_" or usedExecName[base] then
+			local h = 5381
+			for i = 1, #spell do h = (h * 33 + spell:byte(i)) % 4294967296 end
+			local name, n = base .. "_" .. h, 1
+			while usedExecName[name] do name, n = base .. "_" .. h .. "_" .. n, n + 1 end
+			base = name
+		end
+		usedExecName[base] = true
+		return base
+	end
+	-- Buff timers (TICK-0275): class_bufftimer_<letters>, by
+	-- the same rule.
+	local hasBuffRow, usedBuffName = {}, {}
+	local function BuffSettingName(spell)
+		local base = "class_bufftimer_" .. spell:gsub("[^%w]", "") -- locale: skip a setting name
+		if base == "class_bufftimer_" or usedBuffName[base] then
+			local h = 5381
+			for i = 1, #spell do h = (h * 33 + spell:byte(i)) % 4294967296 end
+			local name, n = base .. "_" .. h, 1
+			while usedBuffName[name] do name, n = base .. "_" .. h .. "_" .. n, n + 1 end
+			base = name
+		end
+		usedBuffName[base] = true
+		return base
+	end
 	-- HUDini setup repaints a spell's controls by name (Setup.lua). A spell
 	-- with no row yet gets the name its row would get; the panel finds no
 	-- setting by it, and repaints nothing.
@@ -1265,14 +1430,74 @@ local function BuildYourClass(category, layout)
 			tip = Text("opt.cd.sound.tip"),
 		}
 	end
+	-- Your debuffs (TICK-0218): the same three columns for a debuff you put
+	-- on your target, saved apart from the cooldowns (Classes.lua). Its
+	-- column heads and tooltips are opt.dot.<column>.
+	local function DebuffSoundBind(spell)
+		return {
+			get = function() return ns.GetDebuffSoundValue and ns.GetDebuffSoundValue(spell) or false end,
+			set = function(choice) if ns.SetDebuffSound then ns.SetDebuffSound(spell, choice or false) end end,
+			default = ns.MISSING_SOUND_DEFAULT,
+			withOff = true,
+			label = Text("opt.dot.sound"),
+			tip = Text("opt.dot.sound.tip"),
+		}
+	end
+	-- Execute spells (TICK-0280): the Usable glow and Sound columns, saved
+	-- apart from the cooldowns (Alerts.lua). The picker marks the Execute
+	-- voice as its default (D-050).
+	local function ExecSoundBind(spell)
+		return {
+			get = function() return ns.GetExecuteSoundValue and ns.GetExecuteSoundValue(spell) or false end,
+			set = function(choice) if ns.SetExecuteSound then ns.SetExecuteSound(spell, choice or false) end end,
+			default = ns.EXECUTE_SOUND_DEFAULT,
+			withOff = true,
+			label = Text("opt.exec.sound"),
+			tip = Text("opt.exec.sound.tip"),
+		}
+	end
+	-- Each group's getters and setters, its texts' prefix and its settings'
+	-- names.
+	local KINDS = {
+		cd = { prefix = "opt.cd", setting = "class_cooldown_", soundBind = SoundBind, -- locale: skip a setting name
+			getGlow = GetGlow, setGlow = SetGlow, getBar = GetBar, setBar = SetBar,
+			getSound = GetSound, setSound = SetSound },
+		dot = { prefix = "opt.dot", setting = "class_debuff_", soundBind = DebuffSoundBind, -- locale: skip a setting name
+			getGlow = function(spell) return ns.GetDebuffGlow and ns.GetDebuffGlow(spell) and true or false end,
+			setGlow = function(spell, on) if ns.SetDebuffGlow then ns.SetDebuffGlow(spell, on) end end,
+			getBar = function(spell) return ns.GetDebuffBar and ns.GetDebuffBar(spell) and true or false end,
+			setBar = function(spell, on) if ns.SetDebuffBar then ns.SetDebuffBar(spell, on) end end,
+			getSound = function(spell) return ns.GetDebuffSound and ns.GetDebuffSound(spell) or "off" end,
+			setSound = function(spell, key) if ns.SetDebuffSound then ns.SetDebuffSound(spell, key) end end },
+		-- Buff timers: the Timer bar column only (with its texture button).
+		buff = { prefix = "opt.buff", setting = "class_bufftimer_", barOnly = true, -- locale: skip a setting name
+			getBar = function(spell) return ns.GetBuffBar and ns.GetBuffBar(spell) and true or false end,
+			setBar = function(spell, on) if ns.SetBuffBar then ns.SetBuffBar(spell, on) end end },
+		-- Execute spells: Usable glow and Sound, no Timer bar column.
+		exec = { prefix = "opt.exec", setting = "class_execute_", noBar = true, soundBind = ExecSoundBind, -- locale: skip a setting name
+			getGlow = function(spell) return ns.GetExecuteGlow and ns.GetExecuteGlow(spell) and true or false end,
+			setGlow = function(spell, on) if ns.SetExecuteGlow then ns.SetExecuteGlow(spell, on) end end,
+			getSound = function(spell) return ns.GetExecuteSound and ns.GetExecuteSound(spell) or "off" end,
+			setSound = function(spell, key) if ns.SetExecuteSound then ns.SetExecuteSound(spell, key) end end },
+	}
+	-- True when a group's rows have that column: a buff timer the Timer bar
+	-- alone, an execute spell all but the Timer bar.
+	local function HasColumn(kind, key)
+		if kind.barOnly then return key == "bar" end
+		if kind.noBar then return key ~= "bar" end
+		return true
+	end
 
 	-- The game's objects HUDini reads and never writes.
 	local G = _G
 	local COLUMNS = { "glow", "bar", "sound" }
+	-- The Ready glow box's left edge, from the row's center.
+	local GLOW_X = -120
 	-- A control's tooltip and its column head's are one text, read on each
-	-- mouseover, so a flair change shows on the next one.
-	local function ColumnTip(key)
-		return function() Settings.InitTooltip(Text("opt.cd." .. key), Text("opt.cd." .. key .. ".tip")) end
+	-- mouseover, so a flair change shows on the next one. prefix: the
+	-- group's texts ("opt.cd" or "opt.dot").
+	local function ColumnTip(prefix, key)
+		return function() Settings.InitTooltip(Text(prefix .. "." .. key), Text(prefix .. "." .. key .. ".tip")) end
 	end
 	-- The controls, once per frame: the frames of this template are pooled
 	-- and drawn again for other rows.
@@ -1280,7 +1505,19 @@ local function BuildYourClass(category, layout)
 		if frame.hudiniGrid then return frame.hudiniGrid end
 		local g, mixin = { heads = {} }, G.DefaultTooltipMixin
 		g.glow = CreateFrame("CheckButton", nil, frame, "SettingsCheckboxTemplate")
-		g.glow:SetPoint("LEFT", frame, "CENTER", -120, 0)
+		g.glow:SetPoint("LEFT", frame, "CENTER", GLOW_X, 0)
+		-- The label's hover frame (the game's Tooltip child) reaches to 80
+		-- px left of the center (SettingsListElementTemplate,
+		-- Blizzard_SettingControls.xml). Since the columns moved 40 px left
+		-- (TICK-0233) it lay over the Ready glow box, at the same frame
+		-- level: on some rows the click went to the label, and the box
+		-- never checked (TICK-0273). It ends 4 px left of the box now, as
+		-- the game's own check box rows leave theirs free.
+		if frame.Tooltip then
+			frame.Tooltip:ClearAllPoints()
+			frame.Tooltip:SetPoint("TOPLEFT")
+			frame.Tooltip:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", GLOW_X - 4, 0)
+		end
 		g.bar = CreateFrame("CheckButton", nil, frame, "SettingsCheckboxTemplate")
 		g.bar:SetPoint("LEFT", frame, "CENTER", -50, 0)
 		-- The timer bar's texture button (TICK-0225), next to its box: the
@@ -1305,7 +1542,10 @@ local function BuildYourClass(category, layout)
 			if mixin then
 				G.Mixin(head, mixin)
 				mixin.OnLoad(head)
-				head:SetTooltipFunc(ColumnTip(key))
+				head:SetTooltipFunc(function()
+					local prefix = head.prefix or "opt.cd"
+					Settings.InitTooltip(Text(prefix .. "." .. key), Text(prefix .. "." .. key .. ".tip"))
+				end)
 			end
 			g.heads[key] = head
 		end
@@ -1317,34 +1557,54 @@ local function BuildYourClass(category, layout)
 	local function InitGrid(init, frame)
 		local g, data = Build(frame), init.data
 		frame:Init(init)
+		-- The label stops short of the Ready glow box, as its hover does
+		-- (Build): the game's Init ends it 85 px left of the center.
+		if frame.Text then frame.Text:SetPoint("RIGHT", frame, "CENTER", GLOW_X - 4, 0) end
+		-- Both boxes sit above the label's hover too. At the same frame
+		-- level the one made last takes the click, and pooled frames are
+		-- made in no fixed order: on one row a click checked the box, on
+		-- the next it went to the label (DK, 2026-12-18, a Paladin). Set on
+		-- each draw, as the list may move the row to another level.
+		if frame.Tooltip then
+			local top = frame.Tooltip:GetFrameLevel() + 2
+			g.glow:SetFrameLevel(top)
+			g.bar:SetFrameLevel(top)
+		end
 		local head = data.gridHead == true
+		local kind = KINDS[data.kind] or KINDS.cd
 		frame.Tooltip:SetShown(not head)
 		for _, key in ipairs(COLUMNS) do
-			g.heads[key]:SetShown(head)
-			g.heads[key].Text:SetText(Text("opt.cd." .. key))
-			g[key]:SetShown(not head)
+			-- A buff timer row has the Timer bar column alone; an execute
+			-- spell's row has no Timer bar column.
+			local has = HasColumn(kind, key)
+			g.heads[key]:SetShown(head and has)
+			g.heads[key].prefix = kind.prefix
+			if has then g.heads[key].Text:SetText(Text(kind.prefix .. "." .. key)) end
+			g[key]:SetShown(not head and has)
 		end
-		g.look:SetShown(not head)
+		g.look:SetShown(not head and HasColumn(kind, "bar"))
 		if head then return end
-		ns.BindLookButton(g.look, data.look)
+		if data.look then ns.BindLookButton(g.look, data.look) end
 		local glow, bar, pick = data.grid.glow, data.grid.bar, data.grid.sound
 		local event = G.SettingsCheckboxMixin and G.SettingsCheckboxMixin.Event.OnValueChanged
 		for _, pair in ipairs({ { g.glow, glow, "glow" }, { g.bar, bar, "bar" } }) do
 			local box, setting = pair[1], pair[2]
-			box:Init(setting:GetValue(), ColumnTip(pair[3]))
-			frame.cbrHandles:RegisterCallback(box, event, function(_, checked) setting:SetValue(checked) end, frame)
+			if setting then
+				box:Init(setting:GetValue(), ColumnTip(kind.prefix, pair[3]))
+				frame.cbrHandles:RegisterCallback(box, event, function(_, checked) setting:SetValue(checked) end, frame)
+			end
 		end
-		ns.BindSoundPicker(g.sound, SoundBind(data.name))
+		if pick then ns.BindSoundPicker(g.sound, kind.soundBind(data.name)) end
 		-- A change to any of the three repaints all three: HUDini setup's
 		-- ready alert box (ns.SetReadyAlert) turns the glow and the sound on
 		-- together, and repaints only the glow's setting (Setup.lua).
 		local function Repaint()
-			g.glow:SetChecked(glow:GetValue())
-			g.bar:SetChecked(bar:GetValue())
-			ns.RepaintSoundPickers()
+			if glow then g.glow:SetChecked(glow:GetValue()) end
+			if bar then g.bar:SetChecked(bar:GetValue()) end
+			if pick then ns.RepaintSoundPickers() end
 		end
-		for _, setting in ipairs({ glow, bar, pick }) do
-			frame.cbrHandles:SetOnValueChangedCallback(setting:GetVariable(), Repaint, frame)
+		for _, setting in ipairs({ glow or false, bar or false, pick or false }) do
+			if setting then frame.cbrHandles:SetOnValueChangedCallback(setting:GetVariable(), Repaint, frame) end
 		end
 	end
 	local function ResetGrid(_, frame)
@@ -1372,34 +1632,101 @@ local function BuildYourClass(category, layout)
 	-- The column heads, as high as a spell row (the template's 26). Each
 	-- spell's name is a search tag on it too, so a search for a spell
 	-- shows the heads above its row.
-	local headInit
-	local function HeadRow()
-		headInit = GridRow({ name = "", gridHead = true })
+	local headInit, dotHeadInit, buffHeadInit, execHeadInit
+	local function ExecHeadRow()
+		execHeadInit = GridRow({ name = "", gridHead = true, kind = "exec" })
 	end
-	local function Row(spell, tooltip)
-		hasRow[spell] = true
-		local base = SettingName(spell)
-		usedName[base], rowName[spell] = true, base
+	local function BuffHeadRow()
+		buffHeadInit = GridRow({ name = "", gridHead = true, kind = "buff" })
+	end
+	local function HeadRow()
+		headInit = GridRow({ name = "", gridHead = true, kind = "cd" })
+	end
+	local function DebuffHeadRow()
+		dotHeadInit = GridRow({ name = "", gridHead = true, kind = "dot" })
+	end
+	-- kindKey: "cd" (a cooldown, the default), "dot" (your debuff), "buff"
+	-- (a buff timer) or "exec" (an execute spell).
+	local function Row(spell, tooltip, kindKey)
+		local kind = KINDS[kindKey or "cd"]
+		local base
+		if kind == KINDS.cd then
+			hasRow[spell] = true
+			base = SettingName(spell)
+			usedName[base], rowName[spell] = true, base
+		elseif kind == KINDS.buff then
+			hasBuffRow[spell] = true
+			base = BuffSettingName(spell)
+		elseif kind == KINDS.exec then
+			hasExecRow[spell] = true
+			base = ExecSettingName(spell)
+		else
+			hasDebuffRow[spell] = true
+			base = DebuffSettingName(spell)
+		end
+		if kind.noBar then
+			-- An execute spell: its Usable glow box and its sound picker. No
+			-- default, as on the other grid rows: Defaults leaves them.
+			local glow = Proxy(category, base .. "_glow", Settings.VarType.Boolean, spell, nil, -- locale: skip a setting name
+				function() return kind.getGlow(spell) end, function(on) kind.setGlow(spell, on) end)
+			local pick = Proxy(category, base .. "_sound", Settings.VarType.String, spell, nil, -- locale: skip a setting name
+				function() return kind.getSound(spell) end, function(key) kind.setSound(spell, key) end)
+			local init = GridRow({ name = spell, tooltip = tooltip, kind = kindKey,
+				grid = { glow = glow, sound = pick } })
+			if init and init.AddSearchTags then init:AddSearchTags(spell) end
+			if execHeadInit and execHeadInit.AddSearchTags then execHeadInit:AddSearchTags(spell) end
+			return Remember(init, tooltip)
+		end
+		if kind.barOnly then
+			-- A buff timer: its Timer bar box and texture button alone.
+			local bar = Proxy(category, base .. "_bar", Settings.VarType.Boolean, spell, nil, -- locale: skip a setting name
+				function() return kind.getBar(spell) end, function(on) kind.setBar(spell, on) end)
+			local look = setmetatable({ id = ns.BuffTimerLookId(spell), label = spell, allTimers = true },
+				{ __index = function(_, k) if k == "tip" then return Text("opt.buff.bar.tip") end end })
+			ns.BarLookSettings(category, look.id, base .. "_look") -- locale: skip a setting name
+			local init = GridRow({ name = spell, tooltip = tooltip, kind = kindKey,
+				grid = { bar = bar }, look = look })
+			if init and init.AddSearchTags then init:AddSearchTags(spell) end
+			if buffHeadInit and buffHeadInit.AddSearchTags then buffHeadInit:AddSearchTags(spell) end
+			return Remember(init, tooltip)
+		end
 		local glow = Proxy(category, base .. "_glow", Settings.VarType.Boolean, spell, nil, -- locale: skip a setting name
-			function() return GetGlow(spell) end, function(on) SetGlow(spell, on) end)
+			function() return kind.getGlow(spell) end, function(on) kind.setGlow(spell, on) end)
 		local bar = Proxy(category, base .. "_bar", Settings.VarType.Boolean, spell, nil, -- locale: skip a setting name
-			function() return GetBar(spell) end, function(on) SetBar(spell, on) end)
+			function() return kind.getBar(spell) end, function(on) kind.setBar(spell, on) end)
 		local pick = Proxy(category, base .. "_sound", Settings.VarType.String, spell, nil, -- locale: skip a setting name
-			function() return GetSound(spell) end, function(key) SetSound(spell, key) end)
+			function() return kind.getSound(spell) end, function(key) kind.setSound(spell, key) end)
 		-- The timer bar's look (TICK-0225): three settings with fixed
 		-- defaults, so Defaults resets them. Never gray: a texture can be
 		-- picked before the bar is on. The tooltip is read on each mouseover.
-		local look = setmetatable({ id = ns.TimerLookId(spell), label = spell, allTimers = true },
-			{ __index = function(_, k) if k == "tip" then return Text("opt.cd.bar.tip") end end })
+		-- A debuff's bar has its own look and texture tip, apart from the
+		-- spell's cooldown bar (ns.DebuffTimerLookId).
+		local dot = kind == KINDS.dot
+		local look = setmetatable({ id = dot and ns.DebuffTimerLookId(spell) or ns.TimerLookId(spell),
+			label = spell, allTimers = true },
+			{ __index = function(_, k)
+				if k == "tip" then return dot and Text("opt.dot.bar.tip") or Text("opt.cd.bar.tip") end
+			end })
 		ns.BarLookSettings(category, look.id, base .. "_look") -- locale: skip a setting name
-		local init = GridRow({ name = spell, tooltip = tooltip,
+		local init = GridRow({ name = spell, tooltip = tooltip, kind = kindKey or "cd",
 			grid = { glow = glow, bar = bar, sound = pick }, look = look })
 		if init and init.AddSearchTags then init:AddSearchTags(spell) end
-		if headInit and headInit.AddSearchTags then headInit:AddSearchTags(spell) end
+		local heads = kind == KINDS.cd and headInit or dotHeadInit
+		if heads and heads.AddSearchTags then heads:AddSearchTags(spell) end
 		return Remember(init, tooltip)
 	end
 
-	Advanced(layout)
+	-- The set-once part of the page: Sound alerts, Pull spell, then the rows
+	-- made at each open (Tank buff, Missing items, Cooldowns, Your debuffs).
+	-- Each group has its own header, so no Advanced header stands over them
+	-- (TICK-0274: it showed as an empty section). The first group's header
+	-- marks where the part starts, whichever group that is.
+	local opened = false
+	local function GroupHeader(text, tooltip)
+		local init = Header(layout, text, tooltip, not opened)
+		opened = true
+		return init
+	end
 
 	-- Sound alerts (TICK-0233 step 2, TICK-0234, docs/design/sound-picker.md
 	-- section 2): a sound for each class alert, saved per class, each a
@@ -1435,7 +1762,7 @@ local function BuildYourClass(category, layout)
 				function() if ns.RepaintSoundPickers then ns.RepaintSoundPickers() end end)
 			if mine[a.setting] then
 				if not built then
-					Header(layout, Text("opt.head.soundAlerts"), Text("opt.head.classSoundAlerts.tip"))
+					GroupHeader(Text("opt.head.soundAlerts"), Text("opt.head.classSoundAlerts.tip"))
 					built = true
 				end
 				local tip = Text(key .. ".tip")
@@ -1473,7 +1800,7 @@ local function BuildYourClass(category, layout)
 				function() if ns.RepaintSoundPickers then ns.RepaintSoundPickers() end end)
 			if ns.HasWeaponBuffAlert and ns.HasWeaponBuffAlert() then
 				if not built then
-					Header(layout, Text("opt.head.soundAlerts"), Text("opt.head.classSoundAlerts.tip"))
+					GroupHeader(Text("opt.head.soundAlerts"), Text("opt.head.classSoundAlerts.tip"))
 				end
 				local tip = Text(key .. ".tip")
 				local bind = {
@@ -1496,6 +1823,58 @@ local function BuildYourClass(category, layout)
 			Settings.SetOnValueChangedCallback("HUDini_" .. k, function()
 				if ns.RepaintSoundPickers then ns.RepaintSoundPickers() end
 			end)
+		end
+	end
+
+	-- The pull spell (TICK-0264, D-055): a spell you know that you cast on
+	-- an enemy from range (ns.PullSpellChoices, read each time the menu
+	-- opens), and a sound for its range coming in and going out. Saved per
+	-- class; None at the start, and its two sound rows Off. The sound rows
+	-- are gray while the pick is None, or a spell you no longer know.
+	if ns.PULL_SOUNDS and ns.PullSpellChoices then
+		GroupHeader(Text("opt.head.pull"), Text("opt.head.pull.tip"))
+		local function Picked() return ns.GetPullSpell() ~= nil end
+		-- The pick is a spell name ("" for None), as HUDini keeps spells.
+		local function PickName() return select(2, ns.GetPullSpell()) or "" end
+		local pull = Proxy(category, "class_pullSpell", Settings.VarType.String, Text("opt.class.pullSpell"), "", -- locale: skip a setting name
+			PickName,
+			function(name) ns.SetPullSpell(name) end,
+			function() if ns.RepaintSoundPickers then ns.RepaintSoundPickers() end end)
+		DropdownFor(category, pull, Text("opt.class.pullSpell.tip"), function()
+			local out, listed = { { "", Text("opt.class.none") } }, {}
+			for _, s in ipairs(ns.PullSpellChoices()) do
+				out[#out + 1] = { s.name, s.name }
+				listed[s.name] = true
+			end
+			-- A pick you know that the list leaves out still shows by name.
+			local pick = PickName()
+			if pick ~= "" and not listed[pick] then out[#out + 1] = { pick, pick } end
+			return out
+		end)
+		for _, a in ipairs(ns.PULL_SOUNDS) do
+			local key = "opt.class.sound." .. a.alert -- locale: skip a key prefix
+			local function Choice() return ns.SoundChoice(ns.GetClassAlertSound(a.setting), a.sound) end
+			-- No control of its own, as the Sound alerts rows: Defaults
+			-- writes Off through it, and a pick announces itself through it.
+			local setting = Proxy(category, "class_" .. a.setting, Settings.VarType.String, Text(key), "off", -- locale: skip a setting name
+				function() local c = Choice(); return c and c.key or "off" end,
+				function(pick)
+					ns.SetClassAlertSound(a.setting, pick ~= "off" and ns.NewSoundChoice(pick, 100) or false)
+				end,
+				function() if ns.RepaintSoundPickers then ns.RepaintSoundPickers() end end)
+			local tip = Text(key .. ".tip")
+			local bind = {
+				get = function() return ns.GetClassAlertSound(a.setting) end,
+				set = function(choice)
+					if ns.SetClassAlertSound(a.setting, choice or false) and setting.NotifyUpdate then
+						setting:NotifyUpdate()
+					end
+				end,
+				default = a.sound, withOff = true, label = Text(key), tip = tip, enabled = Picked,
+			}
+			GreyUnless(Remember(ns.AddSoundRow and ns.AddSoundRow(category, layout, bind), tip),
+				Picked, "class_pullSpell")
+			flairFns[#flairFns + 1] = function() bind.tip = Text(key .. ".tip"); bind.label = Text(key) end
 		end
 	end
 
@@ -1555,7 +1934,7 @@ local function BuildYourClass(category, layout)
 		end
 		if #add == 0 then return end
 		if NeedHeader("items") then
-			Header(layout, Text("opt.head.items"), Text("opt.head.items.tip"))
+			GroupHeader(Text("opt.head.items"), Text("opt.head.items.tip"))
 		end
 		for _, row in ipairs(add) do
 			local key = row.key
@@ -1593,7 +1972,7 @@ local function BuildYourClass(category, layout)
 		local buff = tank.buff
 		local ok, name = pcall(C_Spell.GetSpellName, ns.TankBuffSpell())
 		if ok and not ns.IsSecret(name) and type(name) == "string" and name ~= "" then buff = name end
-		if NeedHeader("tank") then Header(layout, Text("opt.head.tankBuff")) end
+		if NeedHeader("tank") then GroupHeader(Text("opt.head.tankBuff")) end
 		local setting = Proxy(category, "class_tankBuff", Settings.VarType.Boolean, -- locale: skip a setting name
 			Text("opt.class.tankBuff", buff), nil,
 			function() return ns.GetTankBuff() end,
@@ -1611,8 +1990,8 @@ local function BuildYourClass(category, layout)
 	-- rows this page made, out of a fight; the panel draws the list again
 	-- when it shows the page. Nothing else is added after them.
 	local tailStart = rowList and #rowList + 1
-	local GROUPS = { "tank", "items", "cooldowns" }
-	local grouped = { tank = {}, items = {}, cooldowns = {} }
+	local GROUPS = { "tank", "items", "cooldowns", "execute", "debuffs", "buffs" }
+	local grouped = { tank = {}, items = {}, cooldowns = {}, execute = {}, debuffs = {}, buffs = {} }
 	-- An error in Add still keeps the rows it added in their group, so
 	-- Place never drops a row or writes one twice; then the error goes on.
 	local function Collect(group, Add)
@@ -1657,17 +2036,108 @@ local function BuildYourClass(category, layout)
 		if #class + #more == 0 then return end
 		table.sort(more)
 		if NeedHeader("cooldowns") then
-			Header(layout, Text("opt.head.cooldowns"), Text("opt.head.cooldowns.tip"))
+			GroupHeader(Text("opt.head.cooldowns"), Text("opt.head.cooldowns.tip"))
 			HeadRow()
 		end
 		for _, spell in ipairs(class) do Row(spell, Text("opt.class.cooldown.tip")) end
 		for _, spell in ipairs(more) do Row(spell, Text("opt.class.cooldown.tip")) end
+	end
+	-- Execute spells (TICK-0280, D-062): after Cooldowns, a row for each
+	-- execute spell of the class file that you know, in its order, under
+	-- its own header and column heads: Usable glow (on from the start) and
+	-- Sound (Off). A spell you do not know gets no row; a class file with
+	-- no execute list gives no group (a Paladin under 44 has none yet).
+	local function AddExecuteRows()
+		local add = {}
+		for _, spell in ipairs(ns.ExecuteSpells and ns.ExecuteSpells() or {}) do
+			if not hasExecRow[spell] and Known(spell) then add[#add + 1] = spell end
+		end
+		if #add == 0 then return end
+		if NeedHeader("execute") then
+			GroupHeader(Text("opt.head.execute"), Text("opt.head.execute.tip"))
+			ExecHeadRow()
+		end
+		for _, spell in ipairs(add) do Row(spell, Text("opt.class.execute.tip"), "exec") end
+	end
+	-- Your debuffs (TICK-0218, D-058): after Cooldowns, a row for each
+	-- debuff of the class file that you know, in its order, or that has a
+	-- part saved on (so you can turn it off), under its own header and
+	-- column heads: Missing glow, Timer bar, Sound. A class file with no
+	-- debuffs list gives no group.
+	local function AddDebuffRows()
+		local add = {}
+		for _, spell in ipairs(ns.DebuffSpells and ns.DebuffSpells() or {}) do
+			if not hasDebuffRow[spell] and (Known(spell) or (ns.DebuffSaved and ns.DebuffSaved(spell))) then
+				add[#add + 1] = spell
+			end
+		end
+		if #add == 0 then return end
+		if NeedHeader("debuffs") then
+			GroupHeader(Text("opt.head.debuffs"), Text("opt.head.debuffs.tip"))
+			DebuffHeadRow()
+		end
+		for _, spell in ipairs(add) do Row(spell, Text("opt.class.debuff.tip"), "dot") end
+	end
+	-- The Add a buff timer box: type a buff's name or spell ID, press
+	-- Enter. Its setting reads as an empty text, so the box empties after
+	-- each add; the add says in chat what it did.
+	local addRowMade = false
+	local function AddBuffTimerRow()
+		if addRowMade then return end
+		addRowMade = true
+		local setting = Proxy(category, "class_bufftimer_add", Settings.VarType.String, -- locale: skip a setting name
+			Text("opt.buffTimerAdd"), nil, function() return "" end,
+			function(text)
+				if not ns.AddBuffTimer then return end
+				local name, why = ns.AddBuffTimer(text)
+				if name then
+					ns.Say(Text("class.buffTimerAdded", name))
+					-- Its row, after the game's settings code is done.
+					C_Timer.After(0, function() ns.AddMoreSpellRows() end)
+				elseif why == "unknown" then
+					ns.Say(Text("class.buffTimerUnknown", text))
+				end
+			end)
+		if not Settings.CreateElementInitializer then return end
+		local tip = Text("opt.buffTimerAdd.tip")
+		local init = Settings.CreateElementInitializer("SettingsListElementTemplate",
+			{ name = Text("opt.buffTimerAdd"), tooltip = tip, textSetting = setting, enterOnly = true,
+				boxOn = function() return true end, boxOnKeys = {} })
+		init.InitFrame, init.Resetter = InitTextRow, ResetTextRow
+		init.GetExtent = function() return TEXT_ROW_HEIGHT end
+		layout:AddInitializer(init)
+		if init.AddSearchTags then init:AddSearchTags(Text("opt.buffTimerAdd")) end
+		return Remember(init, tip)
+	end
+	-- Buff timers (TICK-0275): after Your
+	-- debuffs, a row for each buff of ns.BuffTimerSpells (the class file's
+	-- buffs you know, your tracked buffs, and any with its bar on), with
+	-- the Timer bar column only, under its own header, with the Add a
+	-- buff timer box first. The group shows once there is a buff to offer:
+	-- every class file has one (a combat buff, a shield, a tracked buff),
+	-- but the Hunter's and the Druid's come from the buffs HUDini saw you
+	-- cast. A buff added in the box gets its row at the page's next draw.
+	local function AddBuffRows()
+		local add = {}
+		for _, spell in ipairs(ns.BuffTimerSpells and ns.BuffTimerSpells() or {}) do
+			if not hasBuffRow[spell] then add[#add + 1] = spell end
+		end
+		if #add == 0 then return end
+		if NeedHeader("buffs") then
+			GroupHeader(Text("opt.head.buffTimers"), Text("opt.head.buffTimers.tip"))
+			AddBuffTimerRow()
+			BuffHeadRow()
+		end
+		for _, spell in ipairs(add) do Row(spell, Text("opt.class.buffTimer.tip"), "buff") end
 	end
 	function ns.AddMoreSpellRows()
 		if InCombatLockdown and InCombatLockdown() then return end
 		Collect("tank", AddTankRow)
 		Collect("items", AddItemRows)
 		Collect("cooldowns", AddCooldownRows)
+		Collect("execute", AddExecuteRows)
+		Collect("debuffs", AddDebuffRows)
+		Collect("buffs", AddBuffRows)
 		Place()
 	end
 	ns.AddMoreSpellRows()
@@ -1758,8 +2228,7 @@ local function BuildFeed(category, layout)
 	Header(layout, Text("opt.head.hints"))
 	Rows({ "feedQuestProgress", "feedUpgrade" })
 
-	Advanced(layout)
-	Header(layout, Text("opt.head.theBox"))
+	Header(layout, Text("opt.head.theBox"), nil, true)
 	Under(Slider(category, "feedWidth", Text("opt.feedWidth"), Text("opt.feedWidth.tip"), 200, 800, 10, Px),
 		"showFeed")
 	Under(Dropdown(category, "feedAlign", Text("opt.feedAlign"),
@@ -1866,21 +2335,37 @@ local function BuildBlizzard(category, layout)
 	Under(RingRow(Slider(category, "cursorRingSize", Text("opt.cursorRingSize"),
 		Text("opt.cursorRingSize.tip"), 50, 600, 10, Px), "cursorRingSize"), "cursorRing")
 
-	Advanced(layout)
-	Header(layout, Text("opt.head.cursorRingOpacity"))
+	Header(layout, Text("opt.head.cursorRingOpacity"), nil, true)
 	for _, key in ipairs({ "cursorRingAlpha", "cursorRingAlphaCombat", "cursorRingAlphaGroup" }) do
 		Under(RingRow(Slider(category, key, Text("opt." .. key), Text("opt." .. key .. ".tip"),
 			0, 1, 0.01, Percent), key), "cursorRing")
 	end
 
-	-- The game's sounds (D-028, TICK-0248): one mute box per error voice
-	-- line, in ErrorVoice.lua's order. A player sets them once, and seven
-	-- more rows above Advanced would pass the page's 15, so they sit under
-	-- it. A change queues an Apply, which mutes or unmutes that line at once.
+	-- The game's sounds: the emote voices (D-063, TICK-0284), then one mute
+	-- box per error voice line (D-028, TICK-0248), in ErrorVoice.lua's order.
+	-- A player sets them once, and eight more rows above Advanced would pass
+	-- the page's 15, so they sit under it. A change queues an Apply, which
+	-- mutes or unmutes that box's files at once.
 	Header(layout, Text("opt.head.sounds"))
+	Checkbox(category, "muteEmoteVoices", Text("opt.muteEmoteVoices"),
+		Text("opt.muteEmoteVoices.tip"))
 	for _, line in ipairs(ns.ERROR_VOICE_LINES or {}) do
 		Checkbox(category, line.key, Text("opt." .. line.key), Text("opt." .. line.key .. ".tip"))
 	end
+
+	-- Bag cleanup: the sell marks and the delete button (DK, 2026-12-18).
+	-- On by default, at DK's word, so a player who keeps them never needs
+	-- the rows, and three more rows above
+	-- Advanced would pass the page's 15. They sit at the end, under
+	-- Advanced; the settings search finds them by name.
+	Header(layout, Text("opt.head.sellMarks"))
+	Checkbox(category, "bagSellCommon", Text("opt.bagSellCommon"),
+		Text("opt.bagSellCommon.tip"))
+	Checkbox(category, "bagSellBound", Text("opt.bagSellBound"),
+		Text("opt.bagSellBound.tip"))
+	-- The button that deletes the gray item worth least (DK, 2026-12-18).
+	Checkbox(category, "bagDeleteGray", Text("opt.bagDeleteGray"),
+		Text("opt.bagDeleteGray.tip"))
 end
 
 --------------------------------------------------------------------------------

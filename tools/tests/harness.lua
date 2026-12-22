@@ -335,6 +335,28 @@ function FrameMethods:SetClipsChildren(v) self.__h.clips = v and true or false e
 -- StatusBar: kept, so a test can see which way a bar fills (TICK-0120).
 function FrameMethods:SetReverseFill(v) self.__h.reverse = v and true or false end
 function FrameMethods:GetReverseFill() return self.__h.reverse == true end
+-- Textures: kept, so a test can see the file a texture shows, whether it
+-- is gray (desaturated) and its tint (TICK-0279).
+function FrameMethods:SetTexture(file) self.__h.texture = file end
+function FrameMethods:GetTexture() return self.__h.texture end
+function FrameMethods:SetDesaturated(v) self.__h.desaturated = v and true or false end
+function FrameMethods:IsDesaturated() return self.__h.desaturated == true end
+function FrameMethods:SetVertexColor(r, g, b, a) self.__h.tint = { r, g, b, a or 1 } end
+function FrameMethods:GetVertexColor() return unpack(self.__h.tint or { 1, 1, 1, 1 }) end
+-- A button's state textures (TICK-0279): Set<State>Texture(file) makes the
+-- button's texture for that state on the first call and sets its file;
+-- Get<State>Texture gives it, nil before. The game draws the one for the
+-- button's state; the fake draws nothing, so a test picks it by IsEnabled.
+for _, state in ipairs({ "Normal", "Pushed", "Disabled", "Highlight" }) do
+	local key = state:lower() .. "Texture"
+	FrameMethods["Set" .. state .. "Texture"] = function(self, file, blend)
+		local h = self.__h
+		h[key] = h[key] or h.world:Frame(nil, self)
+		h[key]:SetTexture(file)
+		if blend then h[key]:SetBlendMode(blend) end
+	end
+	FrameMethods["Get" .. state .. "Texture"] = function(self) return self.__h[key] end
+end
 
 -- Names environment.md forbids: they taint Blizzard's settings search.
 local FORBIDDEN = { AddShownPredicate = true, SetParentInitializer = true }
@@ -351,9 +373,9 @@ end
 -- on the wrong type, only a name that no widget has.
 local WIDGET_API = {}
 for _, k in ipairs({
-	"EnableMouseWheel", "RegisterForClicks", "SetHighlightTexture",
+	"EnableMouseWheel", "RegisterForClicks",
 	"SetStatusBarColor", "SetStatusBarTexture",
-	"SetColorTexture", "SetDesaturated", "SetGradient", "SetTexCoord", "SetTexture", "SetVertexColor",
+	"SetColorTexture", "SetGradient", "SetTexCoord",
 	"SetFont", "SetJustifyH", "SetJustifyV", "SetShadowColor", "SetShadowOffset", "SetTextColor", "SetWordWrap",
 	"SetDuration", "SetFromAlpha", "SetToAlpha", "SetOrigin", "SetScaleFrom", "SetScaleTo",
 	"SetSmoothing", "SetToFinalAlpha", "Play", "Stop", "IsPlaying", "GetLeft", "GetTop",

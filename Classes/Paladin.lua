@@ -78,6 +78,8 @@ local ids = {
 	["Divine Intervention"]    = 19752,   -- level 30
 	-- Tank buff (30 minutes)
 	["Righteous Fury"]         = 25780,   -- level 10
+	-- Execute spell (TICK-0280)
+	["Hammer of Wrath"]        = 24275,   -- level 44
 }
 
 -- Reagents (TICK-0182, TICK-0186). Item IDs are the Classic Era ones, not
@@ -122,6 +124,10 @@ ns.RegisterClass("PALADIN", {
 	-- and it is the big save. The others are 5 minutes: too often for a
 	-- bell you did not ask for.
 	readyAlertOn = { "Lay on Hands" },
+	-- Execute spells (TICK-0280, D-062): Hammer of Wrath, level 44, "Only
+	-- usable on enemies that have 20% or less health" (talentsforever.com
+	-- data, beta client 1.60.1.70755). Its usable glow starts on.
+	execute = { "Hammer of Wrath" },
 	missingItem = missingItem,
 	ids = ids,
 })

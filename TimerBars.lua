@@ -84,7 +84,11 @@ local M = ns.NewModule("timerBars", {
 	isOn = function()
 		if not HUDiniDB then return false end
 		local saved = ns.ClassDB().timerBars
-		return type(saved) == "table" and next(saved) ~= nil
+		if type(saved) == "table" and next(saved) ~= nil then return true end
+		-- Your debuffs' timer bars (DebuffWatch.lua, TICK-0218) and the
+		-- buff timers (TICK-0275) sit in the same holder.
+		if ns.DebuffBarSpells ~= nil and #ns.DebuffBarSpells() > 0 then return true end
+		return ns.BuffBarSpells ~= nil and #ns.BuffBarSpells() > 0
 	end,
 	defaults = {
 		-- The look of the bars. Cosmetic: the designer's call (TICK-0158).
@@ -495,7 +499,11 @@ function Place()
 	if box:GetParent() ~= parent then box:SetParent(parent) end
 	box:SetShown(M.enabled)
 	local unlocked = Unlocked()
-	local rows = #order
+	-- The top rows are your debuffs' timer bars, then the buff timers
+	-- (DebuffWatch.lua, TICK-0218): one row each, kept free so these bars
+	-- never jump.
+	local top = ns.DebuffBarRows and ns.DebuffBarRows() or 0
+	local rows = top + #order
 	if unlocked and rows < SAMPLE then rows = SAMPLE end
 	box:SetSize(width, math.max(1, rows) * (h + GAP) - GAP)
 	box.grab:SetShown(unlocked)
@@ -515,13 +523,15 @@ function Place()
 		f:SetSize(width, h)
 		f.icon:SetWidth(h)
 		f:ClearAllPoints()
-		f:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -(i - 1) * (h + GAP))
+		f:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -(top + i - 1) * (h + GAP))
 		local own = look .. "|" .. ns.BarLookKey(ns.TimerLookId(name))
 		if f.look ~= own then
 			Style(f)
 			f.look = own
 		end
 	end
+	-- Your debuffs' bars follow the holder (DebuffWatch.lua).
+	if ns.PlaceDebuffBars then ns.PlaceDebuffBars() end
 end
 
 -- only: a name, to look at that spell alone (its Cooldown's end).

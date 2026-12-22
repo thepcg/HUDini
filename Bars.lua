@@ -380,19 +380,29 @@ end
 
 -- Player bars live in the body so they hide with the icons. Target bars hang
 -- off the anchor, which never hides, so they stay up whenever you have a target.
+-- Both cast bars hang off the anchor too (CreateCastSet).
 local TARGET_BARS = { targethealth = true, targetpower = true, targetcast = true }
 
 -- Room between bar text and the bar's ends, in pixels.
 local TEXT_PAD = 6
 
 -- The health and power numbers (TICK-0102): barNumbers is "off",
--- "percent", "number" or "both"; anything else shows nothing.
-local NUMBER_MODES = { percent = true, number = true, both = true }
+-- "percent", "number", "both" or "custom" (TICK-0265); anything else shows
+-- nothing.
+local NUMBER_MODES = { percent = true, number = true, both = true, custom = true }
 
 local function NumbersOn()
 	return NUMBER_MODES[HUDiniDB.barNumbers] == true
 end
 
+
+-- Your number or text at the middle of your bar, cut short at the bar's
+-- ends: your own text (TICK-0265) can be longer than the bar.
+local function NumbersAcross(b)
+	b.numbers:SetWordWrap(false)
+	b.numbers:SetPoint("LEFT", b, "LEFT", TEXT_PAD, 0)
+	b.numbers:SetPoint("RIGHT", b, "RIGHT", -TEXT_PAD, 0)
+end
 
 -- Two lines hug the bar's middle, one just above it and one just below, so
 -- they sit close together whatever the bar height. The name line always
@@ -403,10 +413,19 @@ end
 -- takes no room: the level starts at the bar's end, and the name right
 -- after the level. The anchors change only when a mark comes or goes.
 local function PlaceTargetText(b)
+	local own = HUDiniDB.barNumbers == "custom"
 	local state = (b.pvpShown and "p" or "-") .. (b.rankShown and "r" or "-")
 		.. (b.stateShown and "s" or "-") .. (NumbersOn() and "n" or "-")
+		.. (own and "c" or "-")
 	if b.textPlaced == state then return end
 	b.textPlaced = state
+
+	-- Your own text (TICK-0265) can be long: it gets the right half of the
+	-- bar at most, cut short past that, so the name always keeps the left
+	-- half. A number choice is short, so it takes only the room it needs.
+	b.numbers:ClearAllPoints()
+	b.numbers:SetPoint("BOTTOMRIGHT", b, "RIGHT", -TEXT_PAD, 1)
+	if own then b.numbers:SetPoint("BOTTOMLEFT", b, "CENTER", 0, 1) end
 
 	b.level:ClearAllPoints()
 	if b.pvpShown then
@@ -492,7 +511,7 @@ local function CreateBar(key)
 		-- Your health number in the same place (TICK-0102): the word, when
 		-- there is one, takes its place.
 		b.numbers = TrackText(b.textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-		b.numbers:SetPoint("CENTER", b, "CENTER", 0, 0)
+		NumbersAcross(b)
 	end
 
 	if key == "power" or key == "targetpower" then
@@ -508,7 +527,7 @@ local function CreateBar(key)
 		b.textLayer:SetAllPoints(b)
 		b.textLayer:SetFrameLevel(b:GetFrameLevel() + 1)
 		b.numbers = TrackText(b.textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-		b.numbers:SetPoint("CENTER", b, "CENTER", 0, 0)
+		NumbersAcross(b)
 
 		-- The cast's words (TICK-0122): the spell name at the left, the
 		-- time left at the right, and Failed or Interrupted at the middle
@@ -516,16 +535,28 @@ local function CreateBar(key)
 		-- bar: the cast bar is see-through, and on this layer, which
 		-- LayoutBars puts above it, they read at full strength. They show
 		-- only while the cast bar shows (ShowCastWords).
-		b.castTime = TrackText(b.textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+		-- Yours get a layer of their own that hangs off the anchor, as your
+		-- cast bar does (TICK-0283): out of a fight the body can be hidden
+		-- while you cast, and the words must draw with the bar. Your power
+		-- number stays on the bar's layer and hides with the body. The
+		-- target's layer hangs off the anchor already.
+		local words = b.textLayer
+		if key == "power" then
+			words = CreateFrame("Frame", nil, HUDini)
+			words:SetAllPoints(b)
+			words:SetFrameLevel(b:GetFrameLevel() + 1)
+		end
+		b.castLayer = words
+		b.castTime = TrackText(words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
 		b.castTime:SetPoint("RIGHT", b, "RIGHT", -TEXT_PAD, 0)
 		b.castTime:SetJustifyH("RIGHT")
 		b.castTime:SetTextColor(0.85, 0.85, 0.85)
-		b.castName = TrackText(b.textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+		b.castName = TrackText(words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
 		b.castName:SetPoint("LEFT", b, "LEFT", TEXT_PAD, 0)
 		b.castName:SetPoint("RIGHT", b.castTime, "LEFT", -5, 0)
 		b.castName:SetJustifyH("LEFT")
 		b.castName:SetWordWrap(false)
-		b.castWord = TrackText(b.textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+		b.castWord = TrackText(words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
 		b.castWord:SetPoint("CENTER", b, "CENTER", 0, 0)
 		b.castTime:Hide()
 		b.castName:Hide()
@@ -574,6 +605,7 @@ local function CreateBar(key)
 		-- power number is at the middle of its power bar, as yours is.
 		b.numbers = TrackText(b.textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
 		b.numbers:SetJustifyH("RIGHT")
+		b.numbers:SetWordWrap(false)
 		b.numbers:SetPoint("BOTTOMRIGHT", b, "RIGHT", -TEXT_PAD, 1)
 	end
 
@@ -771,6 +803,145 @@ local function Short(unit, ptype)
 	return pcall(_G.AbbreviateNumbers, value)
 end
 
+--------------------------------------------------------------------------------
+-- Your own text (TICK-0265, D-056)
+--
+-- barTextHealth and barTextPower hold the player's text, with tags in
+-- brackets: [percent], [current], [max] and [missing]. Each tag is one value
+-- from the game; any other text stays as typed, an unknown [word] too. The
+-- text is plain (the player typed it), so it is cut up here, once, when it
+-- changes: each tag becomes %d or %s, a typed % becomes %%, and the tags
+-- keep their order. The values are never cut up, joined or compared: they go
+-- to SetFormattedText as the game gave them, as in the modes above.
+--------------------------------------------------------------------------------
+
+-- The tags, and the format item each takes. %d cuts the percent down, as in
+-- the Percentage mode; the others are the game's short text.
+local TAG_FORMAT = { percent = "%d", current = "%s", max = "%s", missing = "%s" }
+
+-- More tags than this stay as typed: one text, one short line.
+local MAX_TAGS = 16
+
+-- ok, the short text (12.3k) of what get gives for unit: get(unit) for
+-- health, get(unit, ptype) for power. The value goes straight on.
+local function Abbrev(get, unit, ptype)
+	if type(get) ~= "function" or type(_G.AbbreviateNumbers) ~= "function" then return false end
+	local ok, value
+	if ptype then ok, value = pcall(get, unit, ptype) else ok, value = pcall(get, unit) end
+	if not ok then return false end
+	return pcall(_G.AbbreviateNumbers, value)
+end
+
+-- ok, the value of tag for unit: its health, or its power ptype.
+local function TagValue(tag, unit, ptype)
+	if tag == "percent" then return Percent(unit, ptype) end
+	if tag == "current" then return Short(unit, ptype) end
+	-- By ptype, not "ptype and A or B": with no power call that would
+	-- fall through to health.
+	if ptype then
+		return Abbrev(tag == "max" and _G.UnitPowerMax or _G.UnitPowerMissing, unit, ptype)
+	end
+	return Abbrev(tag == "max" and _G.UnitHealthMax or _G.UnitHealthMissing, unit)
+end
+
+-- Typed text as a format piece: a % doubled for the format, and every |
+-- made || so the game shows it as typed, not as a color, line or texture
+-- code. The edit box already gives a typed | as ||, so that stays ||; a
+-- lone | (a save edited by hand) becomes || too.
+local function Literal(piece)
+	return (piece:gsub("%%", "%%%%"):gsub("||?", "||"))
+end
+
+-- The parse of text: its parts in order (a string is typed text made
+-- Literal, a number n is the nth tag), its tags, its format with every tag,
+-- and a place for the formats with some tags left out.
+local function Parse(text)
+	local parts, tags, at = {}, {}, 1
+	for from, word, to in text:gmatch("()%[(%a+)%]()") do
+		local tag = word:lower()
+		if TAG_FORMAT[tag] and #tags < MAX_TAGS then
+			if from > at then parts[#parts + 1] = Literal(text:sub(at, from - 1)) end
+			tags[#tags + 1] = tag
+			parts[#parts + 1] = #tags
+			at = to
+		end
+	end
+	if at <= #text then parts[#parts + 1] = Literal(text:sub(at)) end
+	return { text = text, parts = parts, tags = tags, masks = {} }
+end
+
+-- The format of a parse with only the tags whose have[n] is true (all of
+-- them when have is nil).
+local function Format(p, have)
+	local out = {}
+	for _, part in ipairs(p.parts) do
+		if type(part) == "string" then
+			out[#out + 1] = part
+		elseif not have or have[part] then
+			out[#out + 1] = TAG_FORMAT[p.tags[part]]
+		end
+	end
+	return table.concat(out)
+end
+
+-- The parse of the text for health (no ptype) or power. Only the last text
+-- of each is kept: a new text is parsed once, on the first draw after it
+-- changed.
+local parsed = {}
+local function BarText(ptype)
+	local key = ptype and "barTextPower" or "barTextHealth"
+	local text = HUDiniDB[key]
+	if type(text) ~= "string" then text = "" end
+	local p = parsed[key]
+	if not (p and p.text == text) then
+		p = Parse(text)
+		p.fmt = Format(p)
+		parsed[key] = p
+	end
+	return p
+end
+
+-- For the tests: the format and the tags of text.
+function ns.BarTextFormat(text)
+	local p = Parse(text)
+	return Format(p), p.tags
+end
+
+-- Reused for each draw: a tag's value and whether the game gave it.
+local values, have = {}, {}
+
+-- Draw the player's text for unit on fs. A tag the game does not give is
+-- left out, with the typed text around it; when the game gives none of the
+-- tags, nothing is drawn. True when it drew.
+local function SetCustom(fs, unit, ptype)
+	local p = BarText(ptype)
+	local n, all, any = #p.tags, true, false
+	for i = 1, n do
+		local ok, v = TagValue(p.tags[i], unit, ptype)
+		-- A nil value is not given: nil to %s would blank the whole line.
+		-- (v ~= nil is safe on a secret, as in ns.Plain.)
+		ok = ok and v ~= nil
+		have[i] = ok
+		if ok then values[i], any = v, true else values[i], all = nil, false end
+	end
+	if all then return pcall(fs.SetFormattedText, fs, p.fmt, unpack(values, 1, n)) end
+	if not any then return false end
+	local key, count = 0, 0
+	for i = 1, n do
+		if have[i] then
+			key = key + 2 ^ (i - 1)
+			count = count + 1
+			values[count] = values[i]
+		end
+	end
+	local fmt = p.masks[key]
+	if not fmt then
+		fmt = Format(p, have)
+		p.masks[key] = fmt
+	end
+	return pcall(fs.SetFormattedText, fs, fmt, unpack(values, 1, count))
+end
+
 -- Write unit's numbers on fs: its health, or its power ptype when given.
 -- show false (a state word, a bar with no place) empties it.
 local function SetNumbers(fs, unit, ptype, show)
@@ -791,6 +962,8 @@ local function SetNumbers(fs, unit, ptype, show)
 			drawn = pcall(fs.SetFormattedText, fs, Text("bars.numbers.percent"), pct)
 		end
 		if not drawn and okShort then drawn = pcall(fs.SetText, fs, short) end
+	elseif mode == "custom" then
+		drawn = SetCustom(fs, unit, ptype)
 	end
 	if not drawn then fs:SetText("") end
 end
@@ -807,9 +980,14 @@ end
 local casts = {}
 ns.casts = casts
 
+-- Both hang off the anchor, which never hides, not off the body. Yours
+-- shows for every cast, also out of a fight while hide when idle has the
+-- grid and your other bars hidden, and a fade of the body does not fade
+-- it (TICK-0283). LayoutBars puts it on your power bar, which keeps its
+-- place while the body is hidden. Whether a cast brings the grid back is
+-- HUDini:ShouldShow's call, and a cast is not one of its reasons.
 local function CreateCastSet(key, unit, twoTone, reverse)
-	local parent = TARGET_BARS[key] and HUDini or HUDini.body
-	local holder = CreateFrame("Frame", "HUDiniCast_" .. key, parent)
+	local holder = CreateFrame("Frame", "HUDiniCast_" .. key, HUDini)
 
 	local base = StyleBar(CreateFrame("StatusBar", nil, holder),
 		twoTone and "shielded" or "playercast", reverse, key)
@@ -1966,9 +2144,13 @@ function ns.LayoutBars(topOffset, width, left)
 		mine:SetAlpha(db.castAlpha)
 		-- The cast's words, above the see-through cast bar (TICK-0122).
 		-- The fill is the holder's child, one level up: same level, no
-		-- fixed order, so the layer goes above the fill.
-		power.textLayer:SetFrameLevel(math.max(power:GetFrameLevel() + 4,
-			casts.playercast.base:GetFrameLevel() + 1))
+		-- fixed order, so the layer goes above the fill. The words have a
+		-- layer of their own (TICK-0283); the power number's stays where
+		-- it was.
+		local above = math.max(power:GetFrameLevel() + 4,
+			casts.playercast.base:GetFrameLevel() + 1)
+		power.textLayer:SetFrameLevel(above)
+		power.castLayer:SetFrameLevel(above)
 	else
 		SetCastShown(casts.playercast, false)
 	end
@@ -2324,7 +2506,8 @@ end
 --
 -- The player bars sit in HUDini.body, so they come and go with the icons.
 -- The target bars hang off the anchor and follow one rule only: do you have a
--- target. Hostile or friendly, in combat or not.
+-- target. Hostile or friendly, in combat or not. Your cast bar hangs off the
+-- anchor too and shows while you cast (RefreshCast, TICK-0283).
 --------------------------------------------------------------------------------
 
 function ns.UpdateBarVisibility()

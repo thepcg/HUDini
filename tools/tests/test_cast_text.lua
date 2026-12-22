@@ -123,15 +123,23 @@ end
 -- Place
 --------------------------------------------------------------------------------
 
-H.test("the words sit on the power bar's text layer, above the see-through cast bar", function()
+H.test("the words sit on their own layer over the power bar, above the see-through cast bar", function()
 	local w, ns, set, p = World()
-	H.eq(p.castName:GetParent(), p.textLayer, "the name's layer")
-	H.eq(p.castTime:GetParent(), p.textLayer, "the timer's layer")
-	H.eq(p.castWord:GetParent(), p.textLayer, "the word's layer")
-	H.ok(p.textLayer:GetFrameLevel() > set.holder:GetFrameLevel(), "the layer is above the cast bar")
-	H.ok(p.textLayer:GetFrameLevel() > set.base:GetFrameLevel(), "and above its fill")
+	local layer = p.castLayer
+	H.eq(p.castName:GetParent(), layer, "the name's layer")
+	H.eq(p.castTime:GetParent(), layer, "the timer's layer")
+	H.eq(p.castWord:GetParent(), layer, "the word's layer")
+	-- TICK-0283: the layer hangs off the anchor, as the cast bar does, so
+	-- the words draw while the body is hidden. The power number stays on
+	-- the bar's own layer and hides with the body.
+	H.eq(layer:GetParent(), ns.HUDini, "the layer hangs off the anchor")
+	H.eq(select(2, layer:GetPoint(1)), p, "over the power bar")
+	H.eq(p.numbers:GetParent(), p.textLayer, "the power number stays on the bar's layer")
+	H.ok(layer:GetFrameLevel() > set.holder:GetFrameLevel(), "the layer is above the cast bar")
+	H.ok(layer:GetFrameLevel() > set.base:GetFrameLevel(), "and above its fill")
 	-- In the game the fill is one level above its holder.
-	H.ok(p.textLayer:GetFrameLevel() > set.holder:GetFrameLevel() + 1, "above the fill's level in the game")
+	H.ok(layer:GetFrameLevel() > set.holder:GetFrameLevel() + 1, "above the fill's level in the game")
+	H.eq(p.textLayer:GetFrameLevel(), layer:GetFrameLevel(), "the power number's layer at the level it had")
 	-- Each point, one value at a time: a frame is compared by identity.
 	local function At(fs, i, want, msg)
 		local got = { fs:GetPoint(i) }
