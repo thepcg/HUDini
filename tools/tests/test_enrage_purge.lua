@@ -47,12 +47,12 @@ local function World(known)
 	return w, ns
 end
 
--- The purge icons on the target's plate that show, right to left.
+-- The purge icons on the target's plate that show, left to right.
 local function PurgeIcons(w)
 	local bar, out = w.ns.Bars.plates.target, {}
 	for _, f in ipairs(w.frames) do
 		local point, to, rel = f:GetPoint(1)
-		if f.tex and point == "BOTTOMRIGHT" and to == bar and rel == "TOPRIGHT" and f:IsShown() then
+		if f.tex and point == "BOTTOMLEFT" and to == bar and rel == "TOPLEFT" and f:IsShown() then
 			out[#out + 1] = f
 		end
 	end
@@ -215,8 +215,9 @@ H.test("the purge icons stand over the plate, clear of its words and each other"
 	local _, _, _, x1, y1 = icons[1]:GetPoint(1)
 	local _, _, _, x2 = icons[2]:GetPoint(1)
 	H.ok(y1 > 0, "over the plate's top")
-	H.ok(x1 - x2 >= icons[1]:GetWidth(), "the second left of the first")
+	H.ok(x2 - x1 >= icons[1]:GetWidth(), "the second right of the first")
 	ns.LayoutBars({ left = 0, right = 400, top = 0, bottom = -40, rowLeft = 0, rowRight = 400 })
-	H.ok(ns.Bars.spots.targetbuffs.y >= ns.Bars.spots.target.y + ns.Bars.spots.target.height + y1 + icons[1]:GetHeight(),
-		"the target's buffs run over them")
+	local buffs, plate = ns.Bars.spots.targetbuffs, ns.Bars.spots.target
+	H.eq(buffs.y, plate.y + plate.height + y1, "the target's buffs stand on the same line")
+	H.ok(plate.x + x1 + 3 * (x2 - x1) <= buffs.x - buffs.width, "and leave room for three of them")
 end)

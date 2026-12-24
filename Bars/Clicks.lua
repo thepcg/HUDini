@@ -72,15 +72,18 @@ end
 -- Placing a button
 --------------------------------------------------------------------------------
 
--- A spot is x, y (its bottom left), width and height from the anchor's top
--- left, in the anchor's scale. The anchor never hides, so its corner is
--- always known, even while the plate itself is hidden (no target yet).
+-- A spot is x, y (its bottom left), width and height from the top left of
+-- its node, in the node's scale: the anchor, or what an unlinked frame hangs
+-- from (HUDini:Stand). A node never hides, so its corner is always known,
+-- even while the plate itself is hidden (no target yet).
 local function Place(b, spot)
-	local left, top = HUDini:GetLeft(), HUDini:GetTop()
-	if not (spot and left and top) then return false end
+	if not spot then return false end
+	local node = spot.node or HUDini
+	local left, top = node:GetLeft(), node:GetTop()
+	if not (left and top) then return false end
 
-	-- From the anchor's scale to UIParent's.
-	local ratio = HUDini:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	-- From the node's scale to UIParent's.
+	local ratio = node:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	local under = spot.under or 0
 
 	b:SetFrameStrata(HUDini:GetFrameStrata())

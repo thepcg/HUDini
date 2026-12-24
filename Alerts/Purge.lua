@@ -16,7 +16,8 @@ local Readable, SAMPLE_TEXTURES = Alerts.Readable, Alerts.SAMPLE_TEXTURES
 -- 4. Purgeable buffs on the target
 --------------------------------------------------------------------------------
 
-local MAX_PURGE_ICONS = 4
+-- As many as fit beside the target's buffs (PURGE in Bars/Layout.lua).
+local MAX_PURGE_ICONS = 3
 
 local purgeIcons = {}
 -- An icon showed at the last look, and the target's GUID then (when plain).
@@ -24,14 +25,15 @@ local purgeShown, purgeTarget = false, nil
 
 local SIZE, GAP = 22, 3 -- pixels
 
--- In a row on top of the target's plate, from its right end.
+-- In a row on top of the target's plate, from its inner end: its buffs
+-- start at the outer one.
 local function PurgeIcon(index)
 	local icon = purgeIcons[index]
 	if not icon then
 		icon = CreateAlertIcon(ns.RightDock(), ns.Theme.purge)
 		icon:SetSize(SIZE, SIZE)
-		icon:SetPoint("BOTTOMRIGHT", ns.Bars.plates.target or ns.RightDock(), "TOPRIGHT",
-			-7 - (index - 1) * (SIZE + GAP), 4)
+		icon:SetPoint("BOTTOMLEFT", ns.Bars.plates.target or ns.RightDock(), "TOPLEFT",
+			7 + (index - 1) * (SIZE + GAP), 5)
 		purgeIcons[index] = icon
 	end
 	return icon

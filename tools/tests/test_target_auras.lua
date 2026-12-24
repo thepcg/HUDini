@@ -405,8 +405,11 @@ H.test("the target's buffs: each icon gets its parts, and a throw gives no error
 	row.seen.opts.initializeFrame(b)
 	H.ok(b.got.icon, "an icon texture"); H.ok(b.got.cooldown, "a Cooldown"); H.ok(b.got.count, "a stack text")
 	H.eq(next(b.got.countOpts), nil, "no formatter: it would get a secret count")
-	H.eq(b:GetHeight(), ns.Bars.FOOT, "as high as the foot")
-	H.eq(b:GetWidth(), ns.Bars.AURA_SLOT, "the picture and its time")
+	H.eq(b:GetHeight(), ns.Bars.AURA_BIG, "a large icon")
+	H.eq(b:GetWidth(), ns.Bars.AURA_BIG, "no room kept beside it: a buff with no time leaves no hole")
+	local _, to, side = b.got.cooldown:GetCountdownFontString():GetPoint(1)
+	H.eq(to, b.got.icon, "the time hangs on the picture")
+	H.eq(side, "BOTTOM", "on its lower edge")
 	H.eq(b:IsMouseClickEnabled(), false, "takes no clicks")
 	H.eq(b:IsMouseMotionEnabled(), true, "takes mouse-over, for the game's tooltip")
 	local bad = Icon(w)
@@ -604,4 +607,21 @@ H.test("UnitExists that throws or answers a secret counts as no target, with no 
 	w.env.UnitExists = plain
 	H.eq(ok, true, "no error: " .. tostring(err))
 	H.eq(seen.enabled, false, "a throw: off")
+end)
+
+H.test("the target's buffs stand right on its plate, with room kept only for a purge you know", function()
+	local w, ns = World(function(w) w.class, w.className = "HUNTER", "Hunter" end)
+	local spots = ns.Bars.spots
+	local function Look(knows)
+		ns.KnownSpell = function(spell) return knows and spell == "Tranquilizing Shot" and 1 or nil end
+		ns.HUDini:Layout()
+		H.ok(spots.targetbuffs.y - (spots.target.y + spots.target.height) <= 6, "on the plate")
+	end
+	Look(false)
+	H.eq(spots.targetbuffs.width, ns.PlateInner(), "no purge spell: the whole width")
+	Look(true)
+	H.ok(spots.targetbuffs.width < ns.PlateInner(), "a purge spell: its icons have the other end")
+	w.env.HUDiniDB.showPurgeable = false
+	Look(true)
+	H.eq(spots.targetbuffs.width, ns.PlateInner(), "the purge alert is off")
 end)

@@ -90,12 +90,12 @@ end)
 -- 4. Purgeable buffs on the target
 --------------------------------------------------------------------------------
 
--- The purge icons on the target's plate that show, right to left.
+-- The purge icons on the target's plate that show, left to right.
 local function PurgeIcons(w)
 	local bar, out = w.ns.Bars.plates.target, {}
 	for _, f in ipairs(w.frames) do
 		local point, to, rel = f:GetPoint(1)
-		if f.tex and point == "BOTTOMRIGHT" and to == bar and rel == "TOPRIGHT" and f:IsShown() then
+		if f.tex and point == "BOTTOMLEFT" and to == bar and rel == "TOPLEFT" and f:IsShown() then
 			out[#out + 1] = f
 		end
 	end

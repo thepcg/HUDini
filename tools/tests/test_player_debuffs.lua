@@ -327,3 +327,19 @@ H.test("the option: on the You page, after your health, grey without it", functi
 	db.showHealth = true
 	H.eq(mine:IsLive(), true)
 end)
+
+H.test("a pet comes: the icons made for the foot take the large look, and back", function()
+	local w, ns = World()
+	local row = ns.PlayerDebuffRow()
+	local b = w:Frame(nil, w.env.UIParent, { mouse = true })
+	row.seen.opts.initializeFrame(b)
+	H.eq(b:GetWidth(), ns.Bars.AURA_SLOT, "in the foot: the time beside the picture")
+	local pet = true
+	w.env.UnitExists = function(u) return u == "player" or (u == "pet" and pet) end
+	ns.HUDini:Layout()
+	H.eq(b:GetWidth(), ns.Bars.AURA_BIG, "over the plate")
+	H.eq(b:GetHeight(), ns.Bars.AURA_BIG, "a square")
+	pet = false
+	ns.HUDini:Layout()
+	H.eq(b:GetWidth(), ns.Bars.spots.playerdebuffs.big and ns.Bars.AURA_BIG or ns.Bars.AURA_SLOT, "as its spot says")
+end)

@@ -67,6 +67,7 @@ One fixed word for each thing in player-facing text: option labels, tooltips, ch
 | pet buttons | HUDini's row of your pet's actions under the experience bar. The game's own is "the game's pet buttons" | pet bar (for HUDini's) |
 | Put this page back | The button that resets one options page, after it asks once | Defaults (for the button) |
 | Move your HUD | The options button that frees the HUD, the feed and the timer bars; Done locks them | |
+| Unlink the frames | The switch that lets your frame, the target's and its target's each have a place and a scale of their own. Off, they are "linked" | detach |
 | minimap button | The HUDini button on the minimap edge: left-click opens the options, right-click runs HUDini setup | minimap icon, LDB icon, broker |
 | flair | How much of the voice's touch HUDini's words have. One setting, three levels: Light (the default), Modest, Full ("Flair levels" below). Its option is "Guide's flair"; "personality" is fine in its tooltip | tone, verbosity, Plain (for level 0) |
 | addons button on the minimap | The game's button on the minimap that lists your addons; HUDini has an entry there. Docs and tickets call it the AddOns menu; player text says where it is, because the Esc menu and Options also have an "AddOns" | AddOns menu (in player text), addon compartment, compartment |

@@ -142,8 +142,15 @@ function Stage.Span()
 			if b then low, high = math.min(low or b, b), math.max(high or t, t) end
 		end
 	end
-	local _, b, _, t = Edges(HUDini.mover)
-	if b then low, high = math.min(low or b, b), math.max(high or t, t) end
+	local function Add(f)
+		local _, b, _, t = Edges(f)
+		if b then low, high = math.min(low or b, b), math.max(high or t, t) end
+	end
+	Add(HUDini.mover)
+	-- The frames that stand alone (HUD/Frame.lua).
+	for _, node in pairs(HUDini.nodes) do
+		if HUDiniDB.unlinkFrames and node.used then Add(node) end
+	end
 	-- The small icons over the plates (Bars/Layout.lua) come and go.
 	if high then high = high + AURAS * HUDini:GetEffectiveScale() / UIParent:GetEffectiveScale() end
 	local half = UIParent:GetHeight() / 2

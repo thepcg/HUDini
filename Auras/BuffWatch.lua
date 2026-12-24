@@ -173,24 +173,24 @@ end
 local function WatchSpot()
 	local bar = ns.LeftDock()
 	local point, rel, relPoint, x, y = bar:GetPoint(1)
-	if point ~= "BOTTOMLEFT" or rel ~= HUDini or relPoint ~= "TOPLEFT" then return nil end
+	if point ~= "BOTTOMLEFT" or not rel or relPoint ~= "TOPLEFT" then return nil end
 	local h = bar:GetHeight()
 	if not (h and h > 0) then return nil end
-	return x - WATCH_GAP - h, y + h, h, bar
+	return x - WATCH_GAP - h, y + h, h, bar, rel
 end
 
 -- Put a watch on the spot, h high: the container's element one icon and
 -- two margins wide, the clip off its right edge (above). Inverse (TICK-0196):
 -- the clip's right edge on the container's, so it covers the spot while the
 -- buff is on (the container wide) and lies left of it while it is off.
-local function PlaceWatch(w, x, y, h, level, inverse)
+local function PlaceWatch(w, node, x, y, h, level, inverse)
 	local m = WATCH_MARGIN
 	if not Try(w.box, "SetAuraGroupLayout", WATCH_GROUP, { elementWidth = h + 1 + 2 * m, elementHeight = h }) then
 		return false
 	end
 	return pcall(function()
 		w.box:ClearAllPoints()
-		w.box:SetPoint("TOPLEFT", HUDini, "TOPLEFT", x, y)
+		w.box:SetPoint("TOPLEFT", node, "TOPLEFT", x, y)
 		w.clip:ClearAllPoints()
 		if inverse then
 			w.clip:SetPoint("TOPRIGHT", w.box, "TOPRIGHT", -1 - m, m)
@@ -200,7 +200,7 @@ local function PlaceWatch(w, x, y, h, level, inverse)
 		w.clip:SetSize(h + 2 * m, h + 2 * m)
 		w.clip:SetFrameLevel(level)
 		w.art:ClearAllPoints()
-		w.art:SetPoint("TOPLEFT", HUDini, "TOPLEFT", x, y)
+		w.art:SetPoint("TOPLEFT", node, "TOPLEFT", x, y)
 		w.art:SetSize(h, h)
 	end)
 end
@@ -438,7 +438,7 @@ Auras.SyncWatches = function()
 	if watches == false or InCombatLockdown() then return end
 	local want, covered = WatchOrder(watchMax)
 	coveredBy = covered
-	local x, y, h, bar = WatchSpot()
+	local x, y, h, bar, node = WatchSpot()
 	if not x then want = {} end
 	for i, wnt in ipairs(want) do
 		local w = watches[i]
@@ -467,11 +467,11 @@ Auras.SyncWatches = function()
 				w.armed = false
 			end
 		end
-		local place = table.concat({ x, y, h, wnt.spot, tostring(w.inverse) }, " ")
+		local place = table.concat({ x, y, h, wnt.spot, tostring(w.inverse), tostring(node) }, " ")
 		if w.place ~= place then
 			local sx = x - (wnt.spot - 1) * (h + WATCH_GAP)
 			-- Above the alerts' own icons.
-			w.place = PlaceWatch(w, sx, y, h, bar:GetFrameLevel() + 4, w.inverse) and place or nil
+			w.place = PlaceWatch(w, node, sx, y, h, bar:GetFrameLevel() + 4, w.inverse) and place or nil
 		end
 		pcall(function()
 			w.tex:SetTexture(C_Spell.GetSpellTexture(wnt.iconID) or 134400)

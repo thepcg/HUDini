@@ -49,7 +49,7 @@ local function PurgeIcons(w)
 	local bar, list = w.ns.Bars.plates.target, {}
 	for _, f in ipairs(Icons(w)) do
 		local point, to, rel = f:GetPoint(1)
-		if point == "BOTTOMRIGHT" and to == bar and rel == "TOPRIGHT" then list[#list + 1] = f end
+		if point == "BOTTOMLEFT" and to == bar and rel == "TOPLEFT" then list[#list + 1] = f end
 	end
 	return list
 end

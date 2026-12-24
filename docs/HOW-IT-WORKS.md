@@ -106,6 +106,12 @@ Target of target stands right of them, your party left. Between the plates
 and the icons is experience, as wide as the widest row of icons (hidden at max
 level). Under the icons are your pet's buttons.
 
+With "Unlink the frames" on, your frame, the target's and its target's each
+hang from a node of their own instead (`HUDini:Stand` in `HUD/Frame.lua`): a
+frame of their size with its own scale and blue box, saved per class. What
+belongs to a frame (auras, casts, alerts, clicks, your pet, your party) goes
+along, as it is placed from the same node.
+
 Health and power work by **passthrough**. `UnitHealth` and `UnitPower` can
 return secret values, and `StatusBar:SetValue` is built to take them, so the
 number goes straight from the game into the bar. The addon never reads it.

@@ -55,8 +55,14 @@ local _, ns = ...
 	Bars/Layout.lua gives each row its spot (Bars.spots): your debuffs in
 	the foot of the target's plate, its buffs over the plate, and the
 	debuffs on you in the foot of your plate, or over it for a class with a
-	pet, whose line the foot is then. Each icon has its time beside it, not
-	on it, so the number is small and the picture stays clear.
+	pet, whose line the foot is then.
+
+	Two looks, one for each kind of spot (spot.big). In the foot, where a
+	row is one low line of debuffs, each icon has its time beside it. Over a
+	plate the icons are larger, stand close together, and wear their time on
+	their lower edge: many buffs have no time, and a gap kept for it reads
+	as a hole (DK's screenshot, 2026-12-22). A layout that turns one into
+	the other sizes the icons again.
 
 	Each row is a module (Modules.lua): on while its setting and its health
 	bar (the target's, or yours) are on.
@@ -84,7 +90,7 @@ local _, ns = ...
 local HUDini = ns.HUDini
 
 local LINE = 3  -- pixels between two lines of a row
-local ICON = 16 -- an icon's side: the foot of a plate, less a pixel of edge
+local ICON = 16 -- an icon's side in the foot: its height, less a pixel of edge
 
 local rows = {} -- each row's state, in the order made
 
@@ -102,10 +108,34 @@ local function TryEither(f, a, b, ...)
 	return Try(f, b, ...)
 end
 
+-- One icon's box: its width and height, and the space to the next.
+local function Box(big)
+	if big then return ns.Bars.AURA_BIG, ns.Bars.AURA_BIG, ns.Bars.AURA_GAP end
+	return ns.Bars.AURA_SLOT, ns.Bars.FOOT, 0
+end
+
+-- Size an icon's parts for its spot, and put its numbers where they go.
+local function Fit(parts, big)
+	local art = parts.art
+	local side = big and ns.Bars.AURA_BIG - 2 or ICON
+	art:SetSize(side, side)
+	if not parts.cd then return end
+	if big then ns.FootCountdown(parts.cd, art) else ns.SideCountdown(parts.cd, art) end
+	if not parts.count then return end
+	parts.count:ClearAllPoints()
+	-- The time has the lower edge of a large icon: the stacks go on top.
+	if big then
+		parts.count:SetPoint("TOPRIGHT", art, "TOPRIGHT", 2, 2)
+	else
+		parts.count:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", 2, -2)
+	end
+end
+
 -- The container makes each icon when it first needs it, and gives it here.
 -- HUDini only adds the parts and hands each one to the icon's own setter.
-local function DressNow(icon)
-	icon:SetSize(ns.Bars.AURA_SLOT, ns.Bars.FOOT)
+local function DressNow(icon, parts, big)
+	local w, h = Box(big)
+	icon:SetSize(w, h)
 	-- Mouse over an icon shows the game's own tooltip for its aura
 	-- (TICK-0121). The icon's own OnEnter shows it, from the secure side
 	-- (AuraButton.lua:80-84, ShowTooltip :185-199), in a fight too
@@ -118,26 +148,32 @@ local function DressNow(icon)
 	Try(icon, "SetMouseClickEnabled", false)
 
 	local art = icon:CreateTexture(nil, "ARTWORK")
-	art:SetSize(ICON, ICON)
+	parts.art = art
+	Fit(parts, big)
 	art:SetPoint("LEFT", icon, "LEFT", 1, 0)
 	art:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	Try(icon, "SetIcon", art)
 
 	-- The time left: the swipe on the picture, and the game's own countdown
-	-- numbers beside it.
+	-- numbers (Fit places them).
 	local cd = CreateFrame("Cooldown", nil, icon, "CooldownFrameTemplate")
 	cd:SetAllPoints(art)
 	cd:SetDrawEdge(false)
 	if cd.SetDrawBling then cd:SetDrawBling(false) end
 	cd:SetHideCountdownNumbers(false)
-	ns.SideCountdown(cd, art)
+	parts.cd = cd
+	Fit(parts, big)
 	Try(icon, "SetDurationCooldown", cd)
 
 	-- The stacks, in the lower right corner. No formatter: it would get
 	-- the count, and the count can be secret.
 	local count = icon:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-	count:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", 2, -2)
+	parts.count = count
+	Fit(parts, big)
 	Try(icon, "SetApplicationCount", count, {})
+
+	-- The thin edge every icon of HUDini wears.
+	ns.SkinEdge(icon, nil, 1, "OVERLAY", art)
 end
 
 --------------------------------------------------------------------------------
@@ -145,7 +181,7 @@ end
 --------------------------------------------------------------------------------
 
 -- The "cast it" icons' red (Alerts/Kit.lua MISSING_COLOR), as a full square
--- under the icon and a pixel past it on each side.
+-- under the icon and a pixel past its own edge on each side.
 local EDGE_COLOR = ns.Theme.missing
 local EDGE_ASSET = "Interface\\Buttons\\WHITE8X8" -- locale: skip a texture path
 
@@ -204,12 +240,12 @@ local function EdgeOptions(list)
 	}
 end
 
--- The edge texture of one icon, made once: under the icon's art, a pixel
+-- The edge texture of one icon, made once: under the icon's art, two pixels
 -- past it on each side. The game shows, hides and colors it.
-local function MakeEdge(icon)
+local function MakeEdge(icon, art)
 	local edge = icon:CreateTexture(nil, "BACKGROUND")
-	edge:SetSize(ICON + 2, ICON + 2)
-	edge:SetPoint("LEFT", icon, "LEFT", 0, 0)
+	edge:SetPoint("TOPLEFT", art, "TOPLEFT", -2, 2)
+	edge:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", 2, -2)
 	return edge
 end
 
@@ -224,9 +260,9 @@ local function GiveEdge(icon, edge, options)
 end
 
 -- How the game lays out a row's icons.
-local function GroupLayout()
-	return { elementSpacing = 0, lineSpacing = LINE,
-		elementWidth = ns.Bars.AURA_SLOT, elementHeight = ns.Bars.FOOT }
+local function GroupLayout(big)
+	local w, h, gap = Box(big)
+	return { elementSpacing = gap, lineSpacing = LINE, elementWidth = w, elementHeight = h }
 end
 
 -- A row is on screen: built, and its module on.
@@ -235,7 +271,7 @@ local function Showing(r)
 end
 
 -- Put a row at its spot, growing away from its corner and up. The spot is
--- on the anchor, never on a bar or a plate: a row may be protected, which
+-- on the anchor or a node, never on a bar or a plate: a row may be protected, which
 -- would lock what it is anchored to, and those show and hide in a fight.
 -- No spot yet: the row waits for the next layout.
 local function Place(r)
@@ -247,9 +283,20 @@ local function Place(r)
 	local spot = ns.Bars.spots[r.M.name]
 	if not spot then return end
 	local row = r.row
+	local big = spot.big or false
+	if r.big ~= big then
+		r.big = big
+		for _, icon in ipairs(r.icons) do
+			local parts = r.parts[icon]
+			local w, h = Box(big)
+			pcall(icon.SetSize, icon, w, h)
+			if parts.art then pcall(Fit, parts, big) end
+		end
+	end
 	row:ClearAllPoints()
-	row:SetPoint(spot.point, HUDini, "TOPLEFT", spot.x, spot.y)
-	for _, g in ipairs(r.groups) do Try(row, "SetAuraGroupLayout", g.name, GroupLayout()) end
+	Try(row, "SetScale", spot.k)
+	row:SetPoint(spot.point, spot.node, "TOPLEFT", spot.x, spot.y)
+	for _, g in ipairs(r.groups) do Try(row, "SetAuraGroupLayout", g.name, GroupLayout(big)) end
 	TryEither(row, "SetFlowLayoutAnchorPoint", "SetAuraLayoutAnchorPoint", spot.point)
 	local flow = AnchorUtil and AnchorUtil.FlowDirection
 	if flow then
@@ -336,7 +383,9 @@ local function AuraRow(spec)
 	-- edges: each icon's red edge texture (spec.edge, TICK-0268).
 	-- edgeKey, edgeOptions: the types in the edge map, and its options.
 	-- given: the edgeKey each icon took last.
-	local r = { M = M, icons = {}, groups = spec.groups, side = spec.side, edges = {}, given = {} }
+	-- parts: each icon's picture, time and stack text. big: the look they
+	-- have now (see the top).
+	local r = { M = M, icons = {}, parts = {}, groups = spec.groups, side = spec.side, edges = {}, given = {} }
 	rows[#rows + 1] = r
 
 	-- One icon takes the map as it is now, if it has not yet. Never while
@@ -346,7 +395,7 @@ local function AuraRow(spec)
 		if r.given[icon] == r.edgeKey or Closed() then return end
 		local edge = r.edges[icon]
 		if not edge then
-			local ok, made = pcall(MakeEdge, icon)
+			local ok, made = pcall(MakeEdge, icon, r.parts[icon].art)
 			if not (ok and made) then return end
 			edge = made
 			r.edges[icon] = edge
@@ -375,7 +424,8 @@ local function AuraRow(spec)
 	-- off.
 	local function Dress(icon)
 		r.icons[#r.icons + 1] = icon
-		pcall(DressNow, icon)
+		r.parts[icon] = {}
+		pcall(DressNow, icon, r.parts[icon], r.big)
 		-- The row makes its first icons inside AddAuraGroup (Build), before
 		-- Start works out the map (edgeKey nil: EdgeOn does nothing yet);
 		-- Start gives it to them. An icon made later takes the map as it is.
@@ -409,12 +459,15 @@ local function AuraRow(spec)
 		Try(f, "SetEditModePreviewEnabled", false)
 		-- No more icons than the row's lines hold: one more would start a
 		-- line over the bars.
-		local room = math.max(1, math.floor(ns.PlateInner() / ns.Bars.AURA_SLOT)) * (spec.lines or 1)
+		local spot = ns.Bars.spots[spec.name]
+		r.big = spot and spot.big or false
+		local w, _, gap = Box(r.big)
+		local room = math.max(1, math.floor((ns.PlateInner() + gap) / (w + gap))) * (spec.lines or 1)
 		for _, g in ipairs(spec.groups) do
 			if not Try(f, "AddAuraGroup", g.name, g.filter, {
 				maxFrameCount = g.most or room,
 				initializeFrame = Dress,
-				layout = GroupLayout(),
+				layout = GroupLayout(r.big),
 			}) then
 				return Missing(f)
 			end
@@ -535,7 +588,7 @@ ns.TargetDebuffRow = AuraRow({
 ns.TargetBuffRow = AuraRow({
 	name = "targetbuffs", -- locale: skip a module name
 	label = "Target buffs", -- locale: skip a debug name (/hud debug modules)
-	setting = "showTargetBuffs", -- the target's buffs, in the foot of its plate
+	setting = "showTargetBuffs", -- the target's buffs, over its plate
 	unit = "target", -- locale: skip a unit
 	-- Every helpful aura on the target.
 	groups = { { name = "buffs", filter = "HELPFUL" } }, -- locale: skip a group name and an aura filter

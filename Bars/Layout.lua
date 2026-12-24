@@ -47,7 +47,10 @@ local LINE    = 7    -- the experience line to the icons, and to the plates
 local FOOT    = 18   -- the height of the foot
 local DOCK    = 30   -- the height of an alert icon beside a plate
 local CAST    = 14   -- a cast bar is never lower: its words must fit
-local SLOT    = 36   -- an aura in a row: its icon and its time beside it
+local SLOT    = 36   -- an aura in the foot: its icon and its time beside it
+local BIG     = 24   -- an aura over a plate: its time is on it
+local GAP     = 3    -- between two of those
+local PURGE   = 3 * (22 + 3) + 4 -- the purge icons at the plate's inner end (Alerts/Purge.lua)
 
 local spots = {}
 Bars.spots = spots
@@ -98,11 +101,13 @@ local function HeaderHeight()
 	return max(12, (HUDiniDB.fontSize or 12) + ns.TEXT_STEPS.big)
 end
 
--- Put a bar at its spot.
-local function Put(bar, x, y, w, h)
+-- Put a bar at its spot. at: what it hangs from (HUDini:Stand).
+local HOME = { node = HUDini, k = 1 }
+local function Put(bar, at, x, y, w, h)
 	bar:ClearAllPoints()
+	bar:SetScale(at.k)
 	bar:SetSize(w, h)
-	bar:SetPoint("BOTTOMLEFT", HUDini, "TOPLEFT", x, y)
+	bar:SetPoint("BOTTOMLEFT", at.node, "TOPLEFT", x, y)
 	if bar.predict and Bars.SizePredict then Bars.SizePredict(bar.predict, w) end
 end
 
@@ -152,14 +157,17 @@ local function TheirFoot()
 	return (db.showTargetHealth and db.showTargetDebuffs) and "auras" or nil
 end
 
--- Stand one plate at x, its rows from the top down.
-local function LayPlate(side, rows, x, bottom, height, foot)
+-- Stand one plate at its place, its rows from the top down.
+local function LayPlate(side, rows, at, height, foot)
 	local db, plate = HUDiniDB, Plate(side)
+	local x, bottom = at.x, at.y
 	local wide, inner = db.plateWidth, ns.PlateInner()
 	plate:ClearAllPoints()
+	plate:SetScale(at.k)
 	plate:SetSize(wide, height)
-	plate:SetPoint("BOTTOMLEFT", HUDini, "TOPLEFT", x, bottom)
+	plate:SetPoint("BOTTOMLEFT", at.node, "TOPLEFT", x, bottom)
 	plate.used = RowsHeight(rows) > 0
+	if at.node ~= HUDini then at.node.used = plate.used end
 
 	local y = bottom + height - PAD
 	for _, row in ipairs(rows) do
@@ -167,7 +175,7 @@ local function LayPlate(side, rows, x, bottom, height, foot)
 			local bar = GetBar(row.key)
 			if row.header then y = y - HeaderHeight() - STEP end
 			y = y - row.height
-			Put(bar, x + PAD, y, inner, row.height)
+			Put(bar, at, x + PAD, y, inner, row.height)
 			y = y - db.barGap
 			if row.key == "resource" then
 				LayoutResourceTicks(bar, inner, row.height, ResourcePips(Resource()))
@@ -184,8 +192,9 @@ end
 
 -- A cast bar rides on a power bar, a little higher than a thin one, so its
 -- words fit.
-local function PlaceCast(set, power, words)
+local function PlaceCast(set, power, words, k)
 	local db, holder = HUDiniDB, set.holder
+	holder:SetScale(k)
 	local grow = max(0, (CAST - db.barHeight) / 2)
 	holder:SetPoint("TOPLEFT", power, "TOPLEFT", 0, grow)
 	holder:SetPoint("BOTTOMRIGHT", power, "BOTTOMRIGHT", 0, -grow)
@@ -196,6 +205,13 @@ local function PlaceCast(set, power, words)
 	local above = max(power:GetFrameLevel() + 4, set.base:GetFrameLevel() + 1)
 	if set.hot then above = max(above, set.hot:GetFrameLevel() + 1) end
 	for _, layer in ipairs(words) do layer:SetFrameLevel(above) end
+end
+
+-- You know a spell that takes a buff off your target, and want to see them.
+local function CanPurge()
+	local purge = HUDiniDB.showPurgeable and ns.ClassValue("purge")
+	if type(purge) == "table" then purge = purge.spell end
+	return purge and ns.KnownSpell and ns.KnownSpell(purge) and true or false
 end
 
 -- box: the grid's edges from the anchor's top left (left, right, top,
@@ -215,48 +231,67 @@ function ns.LayoutBars(box)
 	-- plates stand over it.
 	local bottom = box.top + ICONS
 	if ns.ShowXP() then
-		Put(GetBar("xp"), box.rowLeft, box.top + LINE, box.rowRight - box.rowLeft, db.xpHeight)
+		Put(GetBar("xp"), HOME, box.rowLeft, box.top + LINE, box.rowRight - box.rowLeft, db.xpHeight)
 		bottom = box.top + LINE + db.xpHeight + LINE
 	end
 	local leftX = floor(middle - MIDDLE / 2 - wide + 0.5)
 	local rightX = leftX + wide + MIDDLE
 
-	LayPlate("player", yours, leftX, bottom, height, yourFoot)
-	LayPlate("target", theirs, rightX, bottom, height, theirFoot)
+	local you = HUDini:Stand("player", leftX, bottom, wide, height)
+	local them = HUDini:Stand("target", rightX, bottom, wide, height)
+	local totX, totY = rightX + wide + ns.PLATE_GAP, bottom
+	LayPlate("player", yours, you, height, yourFoot)
+	LayPlate("target", theirs, them, height, theirFoot)
+	-- The power words of your target hang off the anchor, not off its bar.
+	GetBar("targetpower").textLayer:SetScale(them.k)
+
+	-- Under and over the icons alone, once the frames left them.
+	if db.unlinkFrames then
+		box.left, box.right = box.rowLeft, box.rowRight
+		if ns.ShowXP() then box.top = box.top + LINE + db.xpHeight end
+	else
+		box.top = bottom + height
+		box.left, box.right = math.min(box.left, leftX), max(box.right, rightX + wide)
+	end
 
 	-- The spots of the auras. grow: which way the row runs from its corner.
-	local top, inner = bottom + height, ns.PlateInner()
-	local above = top + 5
+	local inner = ns.PlateInner()
+	leftX, rightX = you.x, them.x
+	local yourY, theirY = you.y, them.y
+	local yourTop, theirTop = yourY + height + 5, theirY + height + 5
 	wipe(spots)
-	spots.targetdebuffs = { point = "BOTTOMRIGHT", x = rightX + wide - PAD, y = bottom + PAD - 1,
+	spots.targetdebuffs = { point = "BOTTOMRIGHT", x = rightX + wide - PAD, y = theirY + PAD - 1,
 		grow = "left", width = inner }
-	-- What you can purge stands right on the plate, the rest over it.
-	local purge = (db.showPurgeable and ns.ClassValue("purge")) and FOOT + 10 or 0
-	spots.targetbuffs = { point = "BOTTOMRIGHT", x = rightX + wide - PAD, y = above + purge,
-		grow = "left", width = inner }
+	-- Its buffs stand right on the plate, from the outer end. What you can
+	-- purge has the inner end, once you know a spell that does it.
+	spots.targetbuffs = { point = "BOTTOMRIGHT", x = rightX + wide - PAD, y = theirTop,
+		grow = "left", width = inner - (CanPurge() and PURGE or 0), big = true }
 	-- With a pet the foot is the pet's, so two rows share the line over the
 	-- plate: what is on you at the outer end, what is on your pet at the inner.
 	local withPet = yourFoot == "pet" and db.showPetAuras
+	local petWidth = 3 * (BIG + GAP)
 	spots.playerdebuffs = { point = "BOTTOMLEFT", x = leftX + PAD, grow = "right",
-		width = withPet and 3 * SLOT or inner,
-		y = yourFoot == "auras" and bottom + PAD - 1 or above }
-	spots.petauras = { point = "BOTTOMRIGHT", x = leftX + wide - PAD, y = above,
-		grow = "left", width = 2 * SLOT }
-	spots.pet = yourFoot == "pet" and { x = leftX + PAD, y = bottom + PAD, width = inner, height = FOOT } or nil
+		width = withPet and inner - petWidth - GAP or inner, big = yourFoot ~= "auras",
+		y = yourFoot == "auras" and yourY + PAD - 1 or yourTop }
+	spots.petauras = { point = "BOTTOMRIGHT", x = leftX + wide - PAD, y = yourTop,
+		grow = "left", width = petWidth, big = true }
+	spots.pet = yourFoot == "pet" and { x = leftX + PAD, y = yourY + PAD, width = inner, height = FOOT } or nil
 	-- under: the foot, whose auras show the game's tooltip, so no click there.
-	spots.player = { x = leftX, y = bottom, width = wide, height = height, under = yourFoot and foot + PAD or 0 }
-	spots.target = { x = rightX, y = bottom, width = wide, height = height, under = theirFoot and foot + PAD or 0 }
+	spots.player = { x = leftX, y = yourY, width = wide, height = height, under = yourFoot and foot + PAD or 0 }
+	spots.target = { x = rightX, y = theirY, width = wide, height = height, under = theirFoot and foot + PAD or 0 }
+	for name, spot in pairs(spots) do
+		local at = name:find("^target") and them or you -- locale: skip a spot's name
+		spot.node, spot.k = at.node, at.k
+	end
 
 	local left, right = Dock("left"), Dock("right")
-	Put(left, leftX - 2, bottom + floor((height - DOCK) / 2), wide, DOCK)
+	Put(left, you, leftX - 2, yourY + floor((height - DOCK) / 2), wide, DOCK)
 	-- Your target's target has the lower half of that side.
-	Put(right, rightX, bottom + (db.showTargetTarget and height - DOCK or floor((height - DOCK) / 2)), wide + 2, DOCK)
+	Put(right, them, rightX, theirY + (db.showTargetTarget and height - DOCK or floor((height - DOCK) / 2)), wide + 2, DOCK)
 
 	-- Under the icons: the pet's buttons.
-	box.top = top
-	box.left, box.right = math.min(box.left, leftX), max(box.right, rightX + wide)
 	Bars.LayPetButtons(box, middle)
-	Bars.LayUnitPlates(spots)
+	Bars.LayUnitPlates(spots, totX, totY)
 
 	if Bars.PlaceResource then Bars.PlaceResource() end
 	ns.UpdateBarVisibility()
@@ -266,7 +301,7 @@ function ns.LayoutBars(box)
 	local power, mine = GetBar("power"), casts.playercast
 	mine.holder:ClearAllPoints()
 	if PlayerCastWanted() then
-		PlaceCast(mine, power, { power.textLayer, power.castLayer })
+		PlaceCast(mine, power, { power.textLayer, power.castLayer }, you.k)
 	else
 		SetCastShown(mine, false)
 	end
@@ -275,12 +310,12 @@ function ns.LayoutBars(box)
 	local theirPower = GetBar("targetpower")
 	casts.targetcast.holder:ClearAllPoints()
 	if db.showTargetCast then
-		PlaceCast(casts.targetcast, theirPower, { theirPower.textLayer })
+		PlaceCast(casts.targetcast, theirPower, { theirPower.textLayer }, them.k)
 	else
 		SetCastShown(casts.targetcast, false)
 	end
 end
 
-Bars.AURA_SLOT, Bars.FOOT = SLOT, FOOT
+Bars.AURA_SLOT, Bars.FOOT, Bars.AURA_BIG, Bars.AURA_GAP = SLOT, FOOT, BIG, GAP
 
 ns.On("STACK", function(box) ns.LayoutBars(box) end)

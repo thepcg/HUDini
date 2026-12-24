@@ -36,6 +36,7 @@ local PAD = 5
 local HEALTH, POWER = 9, 4
 local TOT_WIDTH, PARTY_WIDTH = 112, 120
 local GAP = 4          -- between two small plates, and to the large one
+ns.PLATE_GAP = GAP
 local ALERTS = 104     -- the room left of your plate for three alert icons
 local LOW = 0.35       -- under this part of its health a unit is low
 local FAR = 0.45       -- how much of a plate shows when its unit is too far
@@ -226,11 +227,13 @@ end
 local function Exists(unit) return Ask(UnitExists, unit) == true end
 
 -- Stand a small plate at its place, its parts inside it.
-local function PlacePlate(f, x, y, w, h)
+-- at: what it hangs from (HUDini:Stand).
+local function PlacePlate(f, at, x, y, w, h)
+	f:SetScale(at.k)
 	f:SetSize(w, h)
 	f:ClearAllPoints()
-	f:SetPoint("BOTTOMLEFT", HUDini, "TOPLEFT", x, y)
-	f.spot = { x = x, y = y, width = w, height = h }
+	f:SetPoint("BOTTOMLEFT", at.node, "TOPLEFT", x, y)
+	f.spot = { x = x, y = y, width = w, height = h, node = at.node, k = at.k }
 	f.power:SetSize(w - 2 * PAD, POWER)
 	f.power:ClearAllPoints()
 	f.power:SetPoint("BOTTOMLEFT", PAD, PAD)
@@ -350,7 +353,7 @@ local function PlacePet(spot)
 	f.spot = spot
 	f:SetSize(spot.width, spot.height)
 	f:ClearAllPoints()
-	f:SetPoint("BOTTOMLEFT", HUDini, "TOPLEFT", spot.x, spot.y)
+	f:SetPoint("BOTTOMLEFT", spot.node, "TOPLEFT", spot.x, spot.y)
 	local bars = math.floor(spot.width * 0.6)
 	f.power:SetSize(bars, 3)
 	f.power:ClearAllPoints()
@@ -512,21 +515,25 @@ function low:OnDisable() ns.UpdateLowHealth() end
 -- Places (Bars/Layout.lua)
 --------------------------------------------------------------------------------
 
-function Bars.LayUnitPlates(spots)
+-- totX, totY: where your target's target stands while it is linked.
+function Bars.LayUnitPlates(spots, totX, totY)
 	if spots.pet then PlacePet(spots.pet) end
 
 	local high = PlateHeight()
 	if tot:IsOn() then
 		local f = units.targettarget or Create("targettarget", HUDini, "tot")
-		local t = spots.target
-		PlacePlate(f, t.x + t.width + GAP, t.y, TOT_WIDTH, high)
+		local at = HUDini:Stand("targettarget", totX, totY, TOT_WIDTH, high)
+		PlacePlate(f, at, at.x, at.y, TOT_WIDTH, high)
 	end
 	if party:IsOn() then
 		-- From the foot of your plate up, the first member on top.
 		local p = spots.player
+		local x = p.x - ALERTS - PARTY_WIDTH
+		-- Your frame alone, too near the left of the screen: on its right.
+		if p.node ~= HUDini and (p.node:GetLeft() or 0) + x < 0 then x = p.x + p.width + GAP end
 		for i, unit in ipairs(PARTY) do
 			local f = units[unit] or Create(unit, HUDini.body, "party")
-			PlacePlate(f, p.x - ALERTS - PARTY_WIDTH, p.y + (#PARTY - i) * (high + GAP), PARTY_WIDTH, high)
+			PlacePlate(f, p, x, p.y + (#PARTY - i) * (high + GAP), PARTY_WIDTH, high)
 		end
 	end
 	ns.UpdatePet()

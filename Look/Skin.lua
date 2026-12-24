@@ -48,13 +48,15 @@ function ns.SkinPlate(frame)
 	return t
 end
 
--- outside: pixels past the frame on each side. Tint it with SetVertexColor.
-function ns.SkinEdge(frame, color, outside, layer)
+-- outside: pixels past the frame on each side, or past around, a part of
+-- it. Tint it with SetVertexColor.
+function ns.SkinEdge(frame, color, outside, layer, around)
 	outside = outside or 2
 	local t = frame:CreateTexture(nil, layer or "OVERLAY", nil, 2)
 	if Slice(t, EDGE_SLICE) then t:SetTexture(ns.EDGE_ART) else t:SetTexture(nil) end
-	t:SetPoint("TOPLEFT", -outside, outside)
-	t:SetPoint("BOTTOMRIGHT", outside, -outside)
+	around = around or frame
+	t:SetPoint("TOPLEFT", around, "TOPLEFT", -outside, outside)
+	t:SetPoint("BOTTOMRIGHT", around, "BOTTOMRIGHT", outside, -outside)
 	color = color or ns.Theme.edge
 	t:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
 	return t

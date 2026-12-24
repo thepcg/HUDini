@@ -6,6 +6,21 @@ What changed in each version of HUDini, for players. The format follows
 features, and a new patch version fixes them. `/hud version` tells you
 which version you have.
 
+## [0.35.0] - 2026-12-23
+
+### Added
+
+- Unlink the frames: place your frame, your target's and its target's one by
+  one, each with its own scale. The switch is on the Whole HUD and Target
+  pages; Move your HUD then shows a blue box for each. Linked, they stand
+  together and all follow the scale of your frame.
+
+### Fixed
+
+- The target's buffs are larger, stand close together right on its frame, and
+  have the same gold edge as the other icons. A buff with no time leaves no
+  hole. Your pet's row, and the debuffs on you above your frame, match.
+
 ## [0.34.0] - 2026-12-22
 
 A new look, your pet and your party on the HUD, and options you

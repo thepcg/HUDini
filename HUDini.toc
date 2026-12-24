@@ -2,7 +2,7 @@
 ## Title: HUDini
 ## Notes: A heads-up display for every character: your action bars in keybind order, with your health, your pet and your target right above them. It hides when nothing needs you.
 ## Author: Edag
-## Version: 0.34.0
+## Version: 0.35.0
 ## SavedVariables: HUDiniDB
 ## IconTexture: Interface\AddOns\HUDini\Media\icon
 ## AddonCompartmentFunc: HUDini_OnAddonCompartmentClick

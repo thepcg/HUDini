@@ -217,11 +217,19 @@ function HUDini:Layout()
 		bottom = db.growDown and -size - tall or -size,
 		rowLeft = (width - widest) / 2, rowRight = (width + widest) / 2,
 	}
+	for _, node in pairs(self.nodes) do node.used = false end
 	ns.Fire("STACK", box)
 
 	self.mover:ClearAllPoints()
 	self.mover:SetPoint("TOPLEFT", self, "TOPLEFT", box.left, box.top)
 	self.mover:SetPoint("BOTTOMRIGHT", self, "TOPLEFT", box.right, box.bottom)
+	-- The anchor keeps its width with the frames unlinked, so the icons do not
+	-- jump. Its empty ends may leave the screen.
+	if db.unlinkFrames then
+		self:SetClampRectInsets(box.left, box.right - width, 0, 0)
+	else
+		self:SetClampRectInsets(0, 0, 0, 0)
+	end
 end
 
 -- One icon's picture, key and cooldown frame. Returns the icon, and the

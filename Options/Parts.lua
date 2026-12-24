@@ -107,8 +107,32 @@ local function WidthRow(category)
 	return SliderFor(category, setting, Text("opt.plateWidth.tip"), 140, 400, 2, Px)
 end
 
+-- A scale, on more than one page.
+local function ScaleRow(category, key)
+	local setting = Settings.GetSetting("HUDini_" .. key)
+		or Register(category, key, Settings.VarType.Number, Text("opt." .. key))
+	return SliderFor(category, setting, Text("opt." .. key .. ".tip"), 0.5, 2.0, 0.05, Percent)
+end
+
+-- Unlink the frames, and the scale each then has: on the page of the whole
+-- HUD and on the target's.
+local function UnlinkRows(category)
+	Panel.TwinRow(category, "unlinkFrames")
+	Under(ScaleRow(category, "targetScale"), "unlinkFrames")
+	Under(ScaleRow(category, "totScale"), "unlinkFrames")
+end
+
 local function BuildWhole(category, layout)
-	Slider(category, "scale", Text("opt.scale"), Text("opt.scale.tip"), 0.5, 2.0, 0.05, Percent)
+	ScaleRow(category, "scale")
+	UnlinkRows(category)
+	-- Unlinked for the first time, they keep the scale they had, so nothing
+	-- jumps.
+	Settings.SetOnValueChangedCallback("HUDini_unlinkFrames", function()
+		local db = HUDiniDB
+		if db.unlinkFrames and db.targetScale == 1 and db.totScale == 1 then
+			db.targetScale, db.totScale = db.scale, db.scale
+		end
+	end)
 	WidthRow(category)
 	-- No gray: each number shows only on a bar that is on.
 	Dropdown(category, "barNumbers", Text("opt.barNumbers"), Text("opt.barNumbers.tip"),
@@ -222,6 +246,7 @@ local function BuildYou(category, layout)
 	-- What your class counts: combo points, a buff that stacks. On every
 	-- class, as a pick can give any class one. Saved per class.
 	Advanced(layout)
+	ScaleRow(category, "scale")
 	GreyUnless(Switch(category, "damageTrail"), On("showHealth"), "showHealth")
 	GreyUnless(Switch(category, "showResource"), function() return ClassHas("resource") end, "class_resource")
 	local stacks
@@ -293,6 +318,7 @@ end
 --------------------------------------------------------------------------------
 
 local function BuildTarget(category, layout)
+	UnlinkRows(category)
 	WidthRow(category)
 	Switch(category, "showTargetHealth")
 	Under(Look(category, layout, "targethealth"), "showTargetHealth")

@@ -223,23 +223,23 @@ function Bars.PlaceResource()
 	local w, h = bar:GetWidth(), bar:GetHeight()
 	local at = s.at
 	if InCombatLockdown() then
-		if not (at and point == "BOTTOMLEFT" and rel == HUDini and relPoint == "TOPLEFT"
+		if not (at and point == "BOTTOMLEFT" and rel == at[5] and relPoint == "TOPLEFT"
 			and x == at[1] and y == at[2] and w == at[3] and h == at[4]) then
 			s.placed = false
 		end
 		return
 	end
 	s.placed, s.at = false, nil
-	if point ~= "BOTTOMLEFT" or rel ~= HUDini or relPoint ~= "TOPLEFT" then return end
+	if point ~= "BOTTOMLEFT" or not rel or relPoint ~= "TOPLEFT" then return end
 	if not pcall(function()
 		s.box:ClearAllPoints()
-		s.box:SetPoint("CENTER", HUDini, "TOPLEFT", x + w / 2, y + h / 2)
+		s.box:SetPoint("CENTER", rel, "TOPLEFT", x + w / 2, y + h / 2)
 		s.box:SetSize(w, h)
 		s.box:SetFrameLevel(bar:GetFrameLevel() + 1)
 	end) then
 		return
 	end
-	s.at = { x, y, w, h }
+	s.at = { x, y, w, h, rel }
 	s.placed = SizeButton(s)
 end
 

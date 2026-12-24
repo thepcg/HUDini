@@ -218,16 +218,15 @@ H.test("a Shaman with Cure Poison: a poison gets the red edge, a curse and Dazed
 	H.eq(w.auraReads, 0, "HUDini read no aura")
 end)
 
-H.test("the edge sits under the icon's art, a pixel past it on each side", function()
+H.test("the edge sits under the icon's art, a pixel past the gold line on each side", function()
 	local w, ns = World()
 	local b = Dress(w, ns)
 	local edge = b.dispel[1].t
 	H.eq(b.layers[edge], "BACKGROUND", "under the art")
-	local p, to, rp, x = edge:GetPoint(1)
-	H.eq(p .. rp .. x, "LEFTLEFT0", "one pixel left of the art, which starts at 1")
-	H.ok(rawequal(to, b), "of the icon")
-	H.eq(edge:GetWidth(), 18, "a 16 pixel picture and a pixel on each side")
-	H.eq(edge:GetHeight(), 18, "above and under it too")
+	local p, _, rp, x, y = edge:GetPoint(1)
+	H.eq(p .. rp .. x .. y, "TOPLEFTTOPLEFT-22", "two pixels past the art, whose gold line takes one")
+	p, _, rp, x, y = edge:GetPoint(2)
+	H.eq(p .. rp .. x .. y, "BOTTOMRIGHTBOTTOMRIGHT2-2", "on the other sides too")
 end)
 
 H.test("a type whose spell you do not know yet gets no edge, until you learn it", function()

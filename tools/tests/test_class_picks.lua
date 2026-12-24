@@ -177,7 +177,7 @@ local function PurgeIconsShown(w)
 	for _, f in ipairs(w.frames) do
 		if f.edge and f.tex and f:IsShown() then
 			local point, to, rel = f:GetPoint(1)
-			if point == "BOTTOMRIGHT" and to == bar and rel == "TOPRIGHT" then n = n + 1 end
+			if point == "BOTTOMLEFT" and to == bar and rel == "TOPLEFT" then n = n + 1 end
 		end
 	end
 	return n

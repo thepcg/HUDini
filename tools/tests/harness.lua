@@ -388,7 +388,7 @@ for _, k in ipairs({
 	"SetAutoFocus", "HighlightText", "ClearFocus", "SetMotionScriptsWhileDisabled",
 	-- The options window's sliders, scroll area and text boxes.
 	"SetOrientation", "SetHitRectInsets", "SetObeyStepOnDrag", "SetThumbTexture", "SetValueStep",
-	"SetScrollChild", "SetVerticalScroll", "GetRect", "StartMoving", "StopMovingOrSizing", "SetTextInsets", "SetFontObject", "SetRotation",
+	"SetScrollChild", "SetVerticalScroll", "SetClampRectInsets", "GetRect", "StartMoving", "StopMovingOrSizing", "SetTextInsets", "SetFontObject", "SetRotation",
 	"SetBlendMode", "SetCheckedTexture", "SetDrawBling", "SetDrawEdge", "SetDrawSwipe", "SetHideCountdownNumbers", "SetLooping",
 }) do WIDGET_API[k] = NoOp end
 

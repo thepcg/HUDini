@@ -92,6 +92,12 @@ ns.defaults = {
 
 	-- How the bars look.
 	plateWidth   = 196,      -- your plate and the target's, in pixels
+	-- Your frame, the target's and its target's: together, all in your frame's
+	-- scale (scale), or each alone in its own (HUD/Frame.lua). Their places are
+	-- saved per class (frames).
+	unlinkFrames = false,
+	targetScale  = 1,
+	totScale     = 1,
 	barTexture   = "hudini",
 	barFont      = "default",
 	fontSize     = 12,

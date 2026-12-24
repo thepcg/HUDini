@@ -181,17 +181,22 @@ end
 
 -- The same numbers beside a picture, in the bars' font: a small icon stays
 -- clear, and the time is a word of its own.
-function ns.SideCountdown(cd, art)
+local function PlaceCountdown(cd, point, art, to, x, y)
 	ns.SmallCountdown(cd)
 	local text = cd.GetCountdownFontString and cd:GetCountdownFontString()
 	if not text then return end
 	pcall(function()
 		text:SetFont(ns.BarFontPath(), 10, "OUTLINE")
 		text:ClearAllPoints()
-		text:SetPoint("LEFT", art, "RIGHT", 2, 0)
+		text:SetPoint(point, art, to, x, y)
 		text:SetTextColor(1, 1, 1)
 	end)
 end
+
+function ns.SideCountdown(cd, art) PlaceCountdown(cd, "LEFT", art, "RIGHT", 2, 0) end
+
+-- The same on the lower edge of a larger picture, so icons can stand close.
+function ns.FootCountdown(cd, art) PlaceCountdown(cd, "BOTTOM", art, "BOTTOM", 0, -2) end
 
 -- The game draws a cooldown's numbers at one large size, made for a big
 -- button. On a small icon "53m" runs over its neighbors: use the small font.
